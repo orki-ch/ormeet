@@ -6,7 +6,7 @@ import Anhaenge from './Anhaenge.js'
 import PendenzUebernommen from './PendenzUebernommen.js'
 import { bearbeitenMixin } from '../utils/bearbeiten.js'
 import { PUNKT_TYP, TRAKTANDUM_TYP, TYP_BADGE, formatDauer } from '../utils/labels.js'
-import { dauerSumme, istAntragPunkt, istBerechtigt, kindTyp, neuesTraktandum, neuesUntertraktandum, personenText } from '../utils/traktanden.js'
+import { dauerSumme, istEintragPunkt, istBerechtigt, kindTyp, notizPlatzhalter, neuesTraktandum, neuesUntertraktandum, personenText } from '../utils/traktanden.js'
 
 // Traktandenliste mit Unterpunkten (bis drei Ebenen) im Karten-Layout des Protokolls, direkt im übergebenen Array bearbeitet.
 // Bearbeitbare Karten / Unterpunkte tragen einen Rahmen in der Ormeet-Farbe; Klick öffnet die Bearbeitung im selben Layout:
@@ -55,7 +55,7 @@ export default {
               <MenuDropdown :text="'Einstellungen: ' + ([PUNKT_TYP[t.typ], formatDauer(t.dauer)].filter(Boolean).join(' · ') || '–')" panel>
                 <label class="stack-xs"><span class="label">Typ der Einträge</span>
                   <select v-model="t.typ" class="input" title="Gilt im Protokoll für alles unter diesem Traktandum – «Antrag»: Titel und Notiz werden dort zum offenen Antrag; «Anträge»: jeder Unterpunkt ist ein Antrag">
-                    <option v-for="(label, wert) in TRAKTANDUM_TYP" :key="wert" :value="wert" :disabled="wert === 'antrag' && t.untertraktanden.length > 0">{{ label }}</option>
+                    <option v-for="(label, wert) in TRAKTANDUM_TYP" :key="wert" :value="wert" :disabled="['antrag', 'pendenz'].includes(wert) && t.untertraktanden.length > 0">{{ label }}</option>
                   </select>
                 </label>
                 <label class="stack-xs"><span class="label">Geplante Dauer</span><span class="dauer"><input v-model.number="t.dauer" type="number" min="0" step="5" class="input" placeholder="–" @change="dauerBereinigen(t)" /> Min.</span></label>
@@ -76,7 +76,7 @@ export default {
             <span v-if="t.dauer" class="leise small nowrap" title="Geplante Dauer">{{ formatDauer(t.dauer) }}</span>
           </template>
         </div>
-        <div v-if="aktiv === t.id" class="eingerueckt"><textarea v-model.trim="t.notiz" v-wachsen class="nahtlos notiz" rows="1" :placeholder="istAntragPunkt(t) ? 'Antragstext …' : 'Notiz …'"></textarea></div>
+        <div v-if="aktiv === t.id" class="eingerueckt"><textarea v-model.trim="t.notiz" v-wachsen class="nahtlos notiz" rows="1" :placeholder="notizPlatzhalter(t)"></textarea></div>
         <p v-else-if="t.notiz" class="notiz pre eingerueckt">{{ t.notiz }}</p>
         <PendenzUebernommen v-if="t.pendenzId" :punkt="t" :darf="aktiv === t.id" class="eingerueckt" />
         <Anhaenge v-if="anhangGremiumId() && t.anhaenge" :liste="t.anhaenge" :gremium-id="anhangGremiumId()" :darf="aktiv === t.id" class="eingerueckt" />
@@ -84,7 +84,7 @@ export default {
           <Unterpunkte :liste="t.untertraktanden" :nummer="t._nr || String(i + 1)" :eltern-typ="kindTyp(t.typ)" :geerbt="hauptEditierbar(t)" :pruefen="pruefen" :aktiv-id="aktiv" klasse="editierbar" :bearbeiten="aktiv === t.id" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl" :nur-person="nurPerson" :themenbereiche="themenbereiche" :themenbereich-oben="t.themenbereichId" @klick="(u, darf) => subKlick(t, u, darf)" @fertig="aktiv = null" />
         </div>
         <div v-if="aktiv === t.id" class="eingerueckt row mt-2">
-          <button v-if="!istAntragPunkt(t)" class="btn btn-ghost" @click="t.untertraktanden.push(neuesUntertraktandum(''))">+ Unterpunkt</button>
+          <button v-if="!istEintragPunkt(t)" class="btn btn-ghost" @click="t.untertraktanden.push(neuesUntertraktandum(''))">+ Unterpunkt</button>
           <button class="btn ml-auto" @click="aktiv = null">Fertig</button>
         </div>
       </section>
@@ -109,7 +109,8 @@ export default {
     neuesUntertraktandum,
     personenText,
     formatDauer,
-    istAntragPunkt,
+    istEintragPunkt,
+    notizPlatzhalter,
     kindTyp,
     hauptEditierbar(t) {
       if (this.nurLesen) return false

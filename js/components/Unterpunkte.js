@@ -3,7 +3,7 @@ import PersonenInput from './PersonenInput.js'
 import Anhaenge from './Anhaenge.js'
 import PendenzUebernommen from './PendenzUebernommen.js'
 import { PUNKT_TYP, TRAKTANDUM_TYP, TYP_BADGE } from '../utils/labels.js'
-import { MAX_TIEFE, istAntragPunkt, kindTyp, neuesUntertraktandum, personenText } from '../utils/traktanden.js'
+import { MAX_TIEFE, istEintragPunkt, kindTyp, notizPlatzhalter, neuesUntertraktandum, personenText } from '../utils/traktanden.js'
 
 // Unterpunkte eines Traktandums als Baum über alle Ebenen (1.1, 1.1.1). Anzeige und Bearbeitung im selben Layout:
 // im Bearbeitungsmodus (bearbeiten = ganzer Baum, aktivId = ein einzelner Unterpunkt) werden Titel und Notiz
@@ -54,7 +54,7 @@ export default {
             </select>
             <!-- Nur ein Feld: direkt als Auswahl im Pillen-Look -->
             <select v-if="!elternTyp" v-model="u.typ" class="btn-pille" title="Typ der Einträge – gilt im Protokoll für alles unter diesem Unterpunkt">
-              <option v-for="(label, wert) in TRAKTANDUM_TYP" :key="wert" :value="wert" :disabled="wert === 'antrag' && u.untertraktanden.length > 0">{{ label }}</option>
+              <option v-for="(label, wert) in TRAKTANDUM_TYP" :key="wert" :value="wert" :disabled="['antrag', 'pendenz'].includes(wert) && u.untertraktanden.length > 0">{{ label }}</option>
             </select>
             <MenuDropdown>
               <button v-if="!einzeln(u)" class="menu-item" :disabled="j === 0" @click="verschieben(j, -1)">↑ Nach oben</button>
@@ -72,8 +72,8 @@ export default {
           <span v-if="u.verantwortliche.length" class="ml-auto leise small">{{ personenText(u.verantwortliche) }}</span>
         </template>
       </div>
-      <textarea v-if="imEdit(u)" v-model.trim="u.notiz" v-wachsen class="nahtlos notiz" rows="1" :placeholder="istAntragPunkt(u, elternTyp) ? 'Antragstext …' : 'Notiz …'"></textarea>
-      <p v-else-if="u.notiz && !(imProtokoll && istAntragPunkt(u, elternTyp))" class="notiz pre">{{ u.notiz }}</p>
+      <textarea v-if="imEdit(u)" v-model.trim="u.notiz" v-wachsen class="nahtlos notiz" rows="1" :placeholder="notizPlatzhalter(u, elternTyp)"></textarea>
+      <p v-else-if="u.notiz && !(imProtokoll && istEintragPunkt(u, elternTyp))" class="notiz pre">{{ u.notiz }}</p>
       <PendenzUebernommen v-if="!imProtokoll && u.pendenzId" :punkt="u" :darf="imEdit(u)" />
       <Anhaenge v-if="anhangGremiumId() && u.anhaenge" :liste="u.anhaenge" :gremium-id="anhangGremiumId()" :darf="imEdit(u)" />
       <slot :u="u" :nr="nr(j)" :typ="elternTyp || u.typ" :darf="darf(u)" :tb="wirksam(u)"></slot>
@@ -81,8 +81,8 @@ export default {
         <template v-for="(_, name) in $slots" #[name]="scope"><slot :name="name" v-bind="scope"></slot></template>
       </Unterpunkte>
       <!-- Weiterer Unterpunkt (1.1.1) direkt als Knopf, wie «+ Unterpunkt» beim Traktandum -->
-      <div v-if="imEdit(u) && (tiefe < MAX_TIEFE && !istAntragPunkt(u, elternTyp) || einzeln(u))" class="row mt-1">
-        <button v-if="tiefe < MAX_TIEFE && !istAntragPunkt(u, elternTyp)" class="btn btn-ghost" @click.stop="u.untertraktanden.push(neuesUntertraktandum(''))">+ Unterpunkt zu {{ nr(j) }}</button>
+      <div v-if="imEdit(u) && (tiefe < MAX_TIEFE && !istEintragPunkt(u, elternTyp) || einzeln(u))" class="row mt-1">
+        <button v-if="tiefe < MAX_TIEFE && !istEintragPunkt(u, elternTyp)" class="btn btn-ghost" @click.stop="u.untertraktanden.push(neuesUntertraktandum(''))">+ Unterpunkt zu {{ nr(j) }}</button>
         <button v-if="einzeln(u)" class="btn ml-auto" @click.stop="$emit('fertig')">Fertig</button>
       </div>
     </div>
@@ -107,7 +107,8 @@ export default {
     },
     personenText,
     neuesUntertraktandum,
-    istAntragPunkt,
+    istEintragPunkt,
+    notizPlatzhalter,
     kindTyp,
     // Ausgeblendete Punkte (individuelle Rechte): der Server liefert die Originalnummer in _nr
     nr(j) {

@@ -1,6 +1,6 @@
 import { ANTRAG_STATUS, PENDENZ_STATUS, PUNKT_TYP, TYP_LABELS, formatDatum, formatDauer, stimmenText } from '../utils/labels.js'
 import { fristText } from '../stores/sitzungen.js'
-import { allePunkte, dauerSumme, istAntragPunkt, kindTyp, personenText } from '../utils/traktanden.js'
+import { allePunkte, dauerSumme, istEintragPunkt, kindTyp, personenText } from '../utils/traktanden.js'
 
 const STYLES = {
   titel: { fontSize: 18, bold: true, margin: [0, 0, 0, 2] },
@@ -113,7 +113,7 @@ function unterpunktBloecke(liste, nummer, elternTyp, tiefe, eintraege = null, ue
     const nr = u._nr || `${nummer}.${j + 1}` // _nr: Originalnummer, wenn Punkte ausgeblendet sind (individuelle Rechte)
     const einzug = 10 * tiefe
     const typ = elternTyp || u.typ
-    const notiz = u.notiz && !(eintraege && istAntragPunkt(u, elternTyp))
+    const notiz = u.notiz && !(eintraege && istEintragPunkt(u, elternTyp))
     const pendenz = uebertragen(u)
     return [
       eintraege ? { text: unterpunktText(nr, elternTyp, u, tb.oben, tb.name), style: 'h4', margin: [einzug, 6, 0, 2] } : { text: unterpunktText(nr, elternTyp, u, tb.oben, tb.name), margin: [einzug, 2, 0, 0] },
@@ -221,7 +221,7 @@ export function protokollDokument({ gremium, sitzung, vorprotokoll, protokoll, u
   const dauern = protokoll.dauern || {}
   const traktandenBloecke = vorprotokoll.traktanden.flatMap((t, i) => {
     const bloecke = [{ text: traktandumTitel(`${t._nr || i + 1}.`, t, themenbereichName, dauern[t.id]), style: 'h3' }]
-    if (t.notiz && !istAntragPunkt(t)) bloecke.push({ text: t.notiz, style: 'notiz' })
+    if (t.notiz && !istEintragPunkt(t)) bloecke.push({ text: t.notiz, style: 'notiz' })
     bloecke.push(...anhangBlock(t, [10, 0, 0, 2]))
     // Übernommene Pendenz bzw. vertagter Antrag aus einer früheren Sitzung
     const uebertragen = (punkt) => {

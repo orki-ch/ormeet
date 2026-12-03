@@ -36,8 +36,8 @@ export default {
       <!-- Vorschau und Bearbeitung im selben Layout: Titel und Inhalt werden direkt im Eintrag getippt -->
       <div v-for="e in eigene" :id="e.id" :key="e.id" class="eintrag" :class="[typ ? '' : 'typ-' + e.typ, { editing: aktiv === e.id, klickbar: aktiv !== e.id && bearbeitbar(e) }]" @click.capture="aktiv !== e.id && bearbeitbar(e) && oeffnen(e)" @click="nurLesen && aenderung?.aktiv() && aenderung.oeffnen(e.id, e.titel || TYP_LABELS[e.typ], $event)">
         <div class="eintrag-zeile">
-          <template v-if="aktiv === e.id && e.typ === 'antrag' && !antraegeFrei">
-            <span v-if="!typ" class="badge" :class="TYP_BADGE.antrag">{{ TYP_LABELS.antrag }}</span>
+          <template v-if="aktiv === e.id && istFest(e)">
+            <span v-if="!typ" class="badge" :class="TYP_BADGE[e.typ]">{{ TYP_LABELS[e.typ] }}</span>
             <span class="titel grow">{{ e.titel }}</span>
             <span v-if="aenderung?.anzahl(e.id)" class="aenderung-marke" title="Offene Änderungsanträge zu diesem Eintrag">✎ {{ aenderung.anzahl(e.id) }}</span>
           </template>
@@ -70,7 +70,7 @@ export default {
           <input v-model.trim="neuerThemenbereich.name" class="input grow" placeholder="Name des neuen Themenbereichs" required />
           <button class="btn btn-primary">Anlegen</button>
         </form>
-        <textarea v-if="aktiv === e.id && (e.typ !== 'antrag' || antraegeFrei)" v-model.trim="e.inhalt" v-wachsen class="nahtlos notiz" rows="1" :placeholder="e.typ === 'antrag' ? 'Antragstext …' : 'Inhalt / Beschreibung …'"></textarea>
+        <textarea v-if="aktiv === e.id && !istFest(e)" v-model.trim="e.inhalt" v-wachsen class="nahtlos notiz" rows="1" :placeholder="e.typ === 'antrag' ? 'Antragstext …' : 'Inhalt / Beschreibung …'"></textarea>
         <p v-else-if="e.inhalt" class="notiz pre">{{ e.inhalt }}</p>
         <!-- Antrag: Antragstext bleibt wie im Vorprotokoll, Beratung und Beschluss lassen sich hier notieren -->
         <textarea v-if="aktiv === e.id && e.typ === 'antrag'" v-model.trim="e.notiz" v-wachsen class="nahtlos notiz" rows="1" placeholder="Notiz zu Beratung und Beschluss …"></textarea>
@@ -98,7 +98,7 @@ export default {
         </div>
       </div>
 
-      <button v-if="!nurLesen && typ !== 'antrag' && typ !== 'antraege' && neuerTyp" class="btn btn-ghost" @click="hinzufuegen">+ {{ typ || (erlaubteTypen && Object.keys(typWahl).length === 1) ? TYP_LABELS[neuerTyp] : 'Eintrag' }}</button>
+      <button v-if="!nurLesen && !ohneHinzufuegen && neuerTyp" class="btn btn-ghost" @click="hinzufuegen">+ {{ typ || (erlaubteTypen && Object.keys(typWahl).length === 1) ? TYP_LABELS[neuerTyp] : 'Eintrag' }}</button>
     </div>
   `,
   data() {
@@ -119,6 +119,10 @@ export default {
       const wahl = this.antraegeFrei ? TYP_LABELS : EINTRAG_TYP_WAHL
       return this.erlaubteTypen ? Object.fromEntries(Object.entries(wahl).filter(([typ]) => this.erlaubteTypen.includes(typ))) : wahl
     },
+    // Antrag bzw. Pendenz aus dem Vorprotokoll: es gibt genau diesen Eintrag (ältere Pendenz-Punkte ohne ihn nehmen weiter neue auf)
+    ohneHinzufuegen() {
+      return ['antrag', 'antraege'].includes(this.typ) || (this.typ === 'pendenz' && this.eigene.some((e) => e.ausVorprotokoll))
+    },
     // Typ eines neuen Eintrags: vorgegebener Typ oder der erste erlaubte (null: nichts hinzufügen)
     neuerTyp() {
       if (this.typ) return !this.erlaubteTypen || this.erlaubteTypen.includes(this.typ) ? this.typ : null
@@ -126,6 +130,10 @@ export default {
     },
   },
   methods: {
+    // Titel und Inhalt stammen aus dem Vorprotokoll und bleiben hier unverändert (ausser in der Kurzsitzung)
+    istFest(e) {
+      return !this.antraegeFrei && (e.typ === 'antrag' || !!e.ausVorprotokoll)
+    },
     bearbeitbar(e) {
       if (this.darfEintrag) return this.darfEintrag(e) || (!this.nurLesen && !this.erlaubteTypen)
       return !this.nurLesen && (!this.erlaubteTypen || this.erlaubteTypen.includes(e.typ))

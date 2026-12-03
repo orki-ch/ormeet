@@ -1,7 +1,7 @@
 import { gremienStore } from '../stores/gremien.js'
 import { fristText, sitzungenStore } from '../stores/sitzungen.js'
 import { abgleichen, sync } from '../stores/sync.js'
-import { allePunkte, istAntragPunkt, kindTyp, personenText } from '../utils/traktanden.js'
+import { allePunkte, istEintragPunkt, kindTyp, personenText } from '../utils/traktanden.js'
 import { ANTRAG_STATUS, PENDENZ_STATUS, PUNKT_TYP, TYP_BADGE, TYP_LABELS, formatDatum, formatDauer, stimmenText } from '../utils/labels.js'
 import Anhaenge from '../components/Anhaenge.js'
 import SitzungKopfdaten from '../components/SitzungKopfdaten.js'
@@ -47,7 +47,7 @@ export default {
             <span v-if="t.verantwortliche.length" class="muted small">{{ personenText(t.verantwortliche) }}</span>
             <span v-if="t.dauer || protokoll.dauern?.[t.id]" class="leise small nowrap">{{ dauerText(t) }}</span>
           </div>
-          <p v-if="t.notiz && !istAntragPunkt(t)" class="notiz pre eingerueckt">{{ t.notiz }}</p>
+          <p v-if="t.notiz && !istEintragPunkt(t)" class="notiz pre eingerueckt">{{ t.notiz }}</p>
           <Anhaenge v-if="t.anhaenge" :liste="t.anhaenge" :gremium-id="gremium.id" class="eingerueckt" />
           <div class="eingerueckt mt-2 stack-sm">
             <div v-if="uebertragene[t.pendenzId]" class="pendenz-uebertragen">
@@ -139,7 +139,7 @@ export default {
   methods: {
     formatDatum,
     personenText,
-    istAntragPunkt,
+    istEintragPunkt,
     kindTyp,
     async aktualisieren() {
       await abgleichen()

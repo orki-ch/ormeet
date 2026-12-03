@@ -96,15 +96,20 @@ export function wirksamerTyp(traktandum, untertraktandum = null) {
   return traktandum.typ || untertraktandum?.typ || ''
 }
 
-// Typ, den die Unterpunkte eines Punkts von ihm erben: unter «Anträge» ist jeder Unterpunkt ein Antrag
+// Typ, den die Unterpunkte eines Punkts von ihm erben: unter «Anträge» ist jeder Unterpunkt ein Antrag, unter «Pendenzen» eine Pendenz
 export function kindTyp(typ) {
-  return typ === 'antraege' ? 'antrag' : typ
+  return { antraege: 'antrag', pendenzen: 'pendenz' }[typ] || typ
 }
 
-// Ein Punkt vom Typ Antrag ist selbst der Antrag: Titel und Notiz aus dem Vorprotokoll werden beim Start des
-// Protokolls zum offenen Antrag (die Notiz erscheint dort nicht mehr separat). Solche Punkte haben keine Unterpunkte.
-export function istAntragPunkt(punkt, elternTyp = '') {
-  return (elternTyp || punkt.typ) === 'antrag'
+// Ein Punkt vom Typ Antrag oder Pendenz ist selbst der Antrag bzw. die Pendenz: Titel und Notiz aus dem Vorprotokoll werden
+// beim Start des Protokolls zum Eintrag (die Notiz erscheint dort nicht mehr separat). Solche Punkte haben keine Unterpunkte.
+export function istEintragPunkt(punkt, elternTyp = '') {
+  return ['antrag', 'pendenz'].includes(elternTyp || punkt.typ)
+}
+
+export function notizPlatzhalter(punkt, elternTyp = '') {
+  if (!istEintragPunkt(punkt, elternTyp)) return 'Notiz …'
+  return (elternTyp || punkt.typ) === 'antrag' ? 'Antragstext …' : 'Beschreibung der Pendenz …'
 }
 
 // Alle Punkte eines Traktandums (es selbst und alle Unterpunkte) mit dem von oben geerbten Typ

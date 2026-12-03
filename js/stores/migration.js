@@ -1,3 +1,4 @@
+import { kindTyp } from '../utils/traktanden.js'
 import { neuerKey } from '../utils/keys.js'
 import { neuerZugang } from './gremien.js'
 
@@ -148,7 +149,7 @@ function traktandum(t, personen) {
 // Bis 1.4 war ein Antrag-Punkt mit Unterpunkten stillschweigend eine Antragsliste – seither ist das der eigene Typ «antraege».
 function unterpunkte(eintrag, elternTyp = '') {
   eintrag.untertraktanden ??= []
-  if (!elternTyp && eintrag.typ === 'antrag' && eintrag.untertraktanden.length) eintrag.typ = 'antraege'
+  if (!elternTyp && ['antrag', 'pendenz'].includes(eintrag.typ) && eintrag.untertraktanden.length) eintrag.typ = eintrag.typ === 'antrag' ? 'antraege' : 'pendenzen'
   const typ = elternTyp || eintrag.typ
   eintrag.untertraktanden.forEach((u) => {
     u.notiz ??= ''
@@ -160,7 +161,7 @@ function unterpunkte(eintrag, elternTyp = '') {
     u.pendenzId ??= null
     u.antragId ??= null
     u.anhaenge ??= []
-    unterpunkte(u, typ === 'antraege' ? 'antrag' : typ)
+    unterpunkte(u, kindTyp(typ))
   })
 }
 

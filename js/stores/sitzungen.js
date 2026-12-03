@@ -1,7 +1,7 @@
 import { gremienStore } from './gremien.js'
 import { neuerKey } from '../utils/keys.js'
 import { formatDatum } from '../utils/labels.js'
-import { allePunkte, istAntragPunkt, kopiereTraktandum, neuesTraktandum, neuesUntertraktandum, punkteMitElternTyp, punktMitPfad, titelPfad, unterPunktEinfuegen, wirksamerThemenbereich } from '../utils/traktanden.js'
+import { allePunkte, istEintragPunkt, kopiereTraktandum, neuesTraktandum, neuesUntertraktandum, punkteMitElternTyp, punktMitPfad, titelPfad, unterPunktEinfuegen, wirksamerThemenbereich } from '../utils/traktanden.js'
 
 const state = Vue.reactive({ sitzungen: [], vorprotokolle: [], protokolle: [] })
 
@@ -346,7 +346,7 @@ export const sitzungenStore = {
     }
     state.protokolle.push(protokoll)
     sitzung.status = 'laufend'
-    sitzungenStore.uebernimmAntraege(protokoll, vorprotokoll)
+    sitzungenStore.uebernimmEintraege(protokoll, vorprotokoll)
     sitzungenStore.ergaenzeAntraege(protokoll.id)
     return protokoll
   },
@@ -367,26 +367,29 @@ export const sitzungenStore = {
     if (sitzung.terminfindung?.status === 'offen') sitzung.status = 'terminfindung'
   },
 
-  // Im Vorprotokoll erfasste Anträge (Traktandum / Unterpunkt vom Typ Antrag ohne Unterpunkte) werden beim Start
-  // des Protokolls zu offenen Anträgen – Titel und Notiz sind der Antrag. Vertagte Anträge: siehe ergaenzeAntraege.
-  uebernimmAntraege(protokoll, vorprotokoll) {
+  // Im Vorprotokoll erfasste Anträge und Pendenzen (Traktandum / Unterpunkt vom Typ Antrag bzw. Pendenz ohne Unterpunkte)
+  // werden beim Start des Protokolls zu offenen Einträgen – Titel und Notiz sind der Antrag bzw. die Pendenz (zugewiesen
+  // an die erste verantwortliche Person). Vertagte Anträge: siehe ergaenzeAntraege.
+  uebernimmEintraege(protokoll, vorprotokoll) {
     vorprotokoll.traktanden.forEach((t) =>
       punkteMitElternTyp(t)
-        .filter(({ punkt, elternTyp }) => !punkt.antragId && !punkt.pendenzId && istAntragPunkt(punkt, elternTyp))
-        .forEach(({ punkt }) =>
-          protokoll.eintraege.push({
-            id: crypto.randomUUID(),
-            traktandumId: punkt.id,
-            themenbereichId: wirksamerThemenbereich(t, punkt.id),
-            typ: 'antrag',
-            titel: punkt.titel,
-            inhalt: punkt.notiz,
-            antragStatus: 'offen',
-            stimmen: { ja: null, nein: null, enthaltung: null },
-            notiz: '', // Notiz zu Beratung und Beschluss (im Protokoll)
-            vorherigerAntragId: null,
-          }),
-        ),
+        .filter(({ punkt, elternTyp }) => !punkt.antragId && !punkt.pendenzId && istEintragPunkt(punkt, elternTyp))
+        .forEach(({ punkt, elternTyp }) => {
+          const typ = elternTyp || punkt.typ
+          const gemeinsam = { id: crypto.randomUUID(), traktandumId: punkt.id, themenbereichId: wirksamerThemenbereich(t, punkt.id), typ, titel: punkt.titel, inhalt: punkt.notiz, anhaenge: [] }
+          if (typ === 'pendenz') {
+            const person = punkt.verantwortliche[0]
+            protokoll.eintraege.push({ ...gemeinsam, pendenzStatus: 'offen', zugewiesenAn: person?.id || null, zugewiesenAnName: person?.name || '', faelligBis: '', ausVorprotokoll: true })
+          } else {
+            protokoll.eintraege.push({
+              ...gemeinsam,
+              antragStatus: 'offen',
+              stimmen: { ja: null, nein: null, enthaltung: null },
+              notiz: '', // Notiz zu Beratung und Beschluss (im Protokoll)
+              vorherigerAntragId: null,
+            })
+          }
+        }),
     )
   },
 

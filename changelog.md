@@ -1,5 +1,8 @@
 # Änderungsverlauf
 
+## 1.5.18
+- Pendenzen lassen sich im Vorprotokoll wie Anträge erfassen: Der Punkt ist selbst die Pendenz, oder jeder Unterpunkt ist eine Pendenz. Im Protokoll werden Status, Person und Frist nachgeführt.
+
 ## 1.5.17
 - Übernommene Pendenzen lassen sich im Vorprotokoll mit einer Frist versehen, wie später im Protokoll.
 - Links werden direkt im Feld unter dem Traktandum eingetragen.

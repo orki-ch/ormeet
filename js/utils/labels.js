@@ -3,7 +3,7 @@ export const TYP_LABELS = { information: 'Information', antrag: 'Antrag', penden
 // Typen, die man im Protokoll bei einem Eintrag noch wählen kann: Anträge entstehen nur im Vorprotokoll
 export const EINTRAG_TYP_WAHL = { information: 'Information', pendenz: 'Pendenz' }
 // Typen eines Traktandums / Unterpunkts: antrag = der Punkt ist selbst der Antrag, antraege = jeder Unterpunkt ist ein Antrag
-export const PUNKT_TYP = { information: 'Information', antrag: 'Antrag', antraege: 'Anträge', pendenz: 'Pendenz' }
+export const PUNKT_TYP = { information: 'Information', antrag: 'Antrag', antraege: 'Anträge', pendenz: 'Pendenz', pendenzen: 'Pendenzen' }
 
 export const ANTRAG_STATUS = { offen: 'Offen', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt', vertagt: 'Vertagt', sistiert: 'Sistiert' }
 
@@ -30,7 +30,7 @@ export const STIMME = { ja: '✓', vielleicht: '?', nein: '✕' }
 export function sitzungStatus(sitzung) {
   return sitzung.terminfindung?.status === 'offen' ? 'terminfindung' : sitzung.status
 }
-export const TYP_BADGE = { information: 'blau', antrag: 'violett', antraege: 'violett', pendenz: 'rot' }
+export const TYP_BADGE = { information: 'blau', antrag: 'violett', antraege: 'violett', pendenz: 'rot', pendenzen: 'rot' }
 
 // Auswahl für den Typ eines Traktandums / Unterpunkts im Vorprotokoll: leer = frei, sonst gilt der Typ für alles darunter
 export const TRAKTANDUM_TYP = {
@@ -38,7 +38,8 @@ export const TRAKTANDUM_TYP = {
   information: 'Information',
   antrag: 'Antrag – dieser Punkt ist der Antrag',
   antraege: 'Anträge – jeder Unterpunkt ist ein Antrag',
-  pendenz: 'Pendenz',
+  pendenz: 'Pendenz – dieser Punkt ist die Pendenz',
+  pendenzen: 'Pendenzen – jeder Unterpunkt ist eine Pendenz',
 }
 
 // Minuten -> «20 Min.» / «1 h 15 Min.»
