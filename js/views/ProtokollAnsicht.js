@@ -3,6 +3,7 @@ import { fristText, sitzungenStore } from '../stores/sitzungen.js'
 import { abgleichen, sync } from '../stores/sync.js'
 import { allePunkte, istAntragPunkt, kindTyp, personenText } from '../utils/traktanden.js'
 import { ANTRAG_STATUS, PENDENZ_STATUS, PUNKT_TYP, TYP_BADGE, TYP_LABELS, formatDatum, formatDauer, stimmenText } from '../utils/labels.js'
+import Anhaenge from '../components/Anhaenge.js'
 import SitzungKopfdaten from '../components/SitzungKopfdaten.js'
 import Unterpunkte from '../components/Unterpunkte.js'
 import Zusatztraktanden from '../components/Zusatztraktanden.js'
@@ -10,9 +11,12 @@ import Zusatztraktanden from '../components/Zusatztraktanden.js'
 // Live-Ansicht eines Protokolls über den Verfolger-Link (nur lesen, aktualisiert sich automatisch)
 export default {
   name: 'ProtokollAnsicht',
-  components: { SitzungKopfdaten, Unterpunkte, Zusatztraktanden },
+  components: { Anhaenge, SitzungKopfdaten, Unterpunkte, Zusatztraktanden },
   props: {
     verfolgerKey: { type: String, required: true },
+  },
+  provide() {
+    return { anhangGremiumId: () => this.protokoll && this.gremium.id }
   },
   template: `
     <div v-if="protokoll" class="stack-lg">
@@ -44,6 +48,7 @@ export default {
             <span v-if="t.dauer || protokoll.dauern?.[t.id]" class="leise small nowrap">{{ dauerText(t) }}</span>
           </div>
           <p v-if="t.notiz && !istAntragPunkt(t)" class="notiz pre eingerueckt">{{ t.notiz }}</p>
+          <Anhaenge v-if="t.anhaenge" :liste="t.anhaenge" :gremium-id="gremium.id" class="eingerueckt" />
           <div class="eingerueckt mt-2 stack-sm">
             <div v-if="uebertragene[t.pendenzId]" class="pendenz-uebertragen">
               <span class="badge gelb" style="margin-right: 0.25rem">Übertragene Pendenz</span>
@@ -58,6 +63,7 @@ export default {
               </div>
               <p v-if="e.inhalt" class="notiz pre">{{ e.inhalt }}</p>
               <p v-if="e.typ === 'antrag' && e.notiz" class="notiz pre"><span class="leise">Notiz:</span> {{ e.notiz }}</p>
+              <Anhaenge v-if="e.anhaenge" :liste="e.anhaenge" :gremium-id="gremium.id" />
             </div>
             <Unterpunkte :liste="t.untertraktanden" :nummer="t._nr || String(i + 1)" :eltern-typ="kindTyp(t.typ)" :themenbereiche="gremium.themenbereiche" :themenbereich-oben="t.themenbereichId" im-protokoll>
               <template #default="{ u, typ }">
@@ -74,6 +80,7 @@ export default {
                   </div>
                   <p v-if="e.inhalt" class="notiz pre">{{ e.inhalt }}</p>
                   <p v-if="e.typ === 'antrag' && e.notiz" class="notiz pre"><span class="leise">Notiz:</span> {{ e.notiz }}</p>
+                  <Anhaenge v-if="e.anhaenge" :liste="e.anhaenge" :gremium-id="gremium.id" />
                 </div>
               </template>
             </Unterpunkte>

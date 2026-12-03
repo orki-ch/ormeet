@@ -9,6 +9,7 @@ import EintragListe from '../components/EintragListe.js'
 import GaesteListe from '../components/GaesteListe.js'
 import MenuDropdown from '../components/MenuDropdown.js'
 import PdfExportButton from '../components/PdfExportButton.js'
+import Anhaenge from '../components/Anhaenge.js'
 import PendenzUebertragen from '../components/PendenzUebertragen.js'
 import RechteFenster from '../components/RechteFenster.js'
 import SitzungKopfdaten from '../components/SitzungKopfdaten.js'
@@ -25,7 +26,7 @@ import { gleich, zusammenfuehren } from '../utils/zusammenfuehren.js'
 
 export default {
   name: 'ProtokollEditor',
-  components: { EintragListe, GaesteListe, MenuDropdown, Modal, PdfExportButton, PendenzUebertragen, RechteFenster, SitzungKopfdaten, Unterpunkte, Zusatztraktanden, KurzTeilnehmende, Aenderungsantraege },
+  components: { Anhaenge, EintragListe, GaesteListe, MenuDropdown, Modal, PdfExportButton, PendenzUebertragen, RechteFenster, SitzungKopfdaten, Unterpunkte, Zusatztraktanden, KurzTeilnehmende, Aenderungsantraege },
   props: {
     sitzungId: { type: String, required: true },
   },
@@ -131,6 +132,7 @@ export default {
             <span v-if="t.themenbereichId" class="badge" :style="themenbereichStil(t.themenbereichId)">{{ themenbereichName(t.themenbereichId) }}</span>
           </div>
           <p v-if="t.notiz && !istAntragPunkt(t)" class="notiz pre eingerueckt">{{ t.notiz }}</p>
+          <Anhaenge v-if="t.anhaenge" :liste="t.anhaenge" :gremium-id="gremium.id" class="eingerueckt" />
 
           <div class="eingerueckt mt-2 stack-sm">
             <!-- Übertragene Pendenz aus früherer Sitzung (Status wird am Original aktualisiert) -->
@@ -283,6 +285,7 @@ export default {
   // Unterpunkte und Einträge öffnen beim Anklicken einen Änderungsantrag und zeigen ihre Anzahl
   provide() {
     return {
+      anhangGremiumId: () => this.protokoll && this.gremium.id,
       aenderung: {
         aktiv: () => this.darfStellen,
         oeffnen: (zielId, zielText, event) => this.antragOeffnen(zielId, zielText, event),

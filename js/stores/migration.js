@@ -100,6 +100,7 @@ export function ergaenzeFelder(bundle) {
     if (!p.dauern || Array.isArray(p.dauern)) p.dauern = {} // tatsächliche Dauer pro Traktandum: { [traktandumId]: Minuten }; PHP liefert leer als []
     p.gaeste.forEach(gast)
     p.eintraege.forEach((e) => {
+      e.anhaenge ??= []
       if (e.typ === 'antrag') {
         e.stimmen ??= { ja: null, nein: null, enthaltung: null }
         e.vorherigerAntragId ??= null // Antrag, der an einer früheren Sitzung vertagt wurde
@@ -139,6 +140,7 @@ function traktandum(t, personen) {
   t.dauer ??= null
   t.pendenzId ??= null
   t.antragId ??= null
+  t.anhaenge ??= [] // Links und Dateien
   unterpunkte(t)
 }
 
@@ -157,6 +159,7 @@ function unterpunkte(eintrag, elternTyp = '') {
     u.istAutomatischUebernommen ??= false // übernommene Pendenzen / vertagte Anträge auch als Unterpunkt (seit 1.4.09)
     u.pendenzId ??= null
     u.antragId ??= null
+    u.anhaenge ??= []
     unterpunkte(u, typ === 'antraege' ? 'antrag' : typ)
   })
 }

@@ -24,7 +24,7 @@ export default {
         <ol>
           <li><strong>Gremium anlegen</strong> – z. B. «OK Camp». Dort pflegst du Mitglieder, Rollen und Einstellungen.</li>
           <li><strong>Sitzung erfassen</strong> – Datum, Zeit, Ort, optional mit einer Vorlage.</li>
-          <li><strong>Vorprotokoll vorbereiten</strong> – Traktanden, Anwesenheit, Gäste. Offene Pendenzen früherer Sitzungen kommen automatisch dazu.</li>
+          <li><strong>Vorprotokoll vorbereiten</strong> – Traktanden, Anwesenheit, Gäste. Offene Pendenzen früherer Sitzungen kommen automatisch dazu (mit ihrer Beschreibung). An jedes Traktandum, jeden Unterpunkt und jeden Eintrag im Protokoll lassen sich <em>Links</em> und <em>Dateien</em> anhängen (beim Bearbeiten: «+ Link», «+ Datei»; Dateien bis 5 MB, z. B. PDF, Word, Excel, Bilder). Anhängen darf, wer den Punkt bearbeiten darf.</li>
           <li><strong>Einladen und verteilen</strong> – mit <em>Einladung senden</em> erhält jede Person ihren Link per E-Mail und sagt zu oder ab; per Freigabe-Link ergänzen Mitglieder ihre Punkte selbst.</li>
           <li><strong>Sitzung starten</strong> – mit <em>Sitzung starten</em> entsteht das Protokoll; darin erfasst du zu jedem Traktandum Informationen, Anträge und Pendenzen.</li>
           <li><strong>Abschliessen & PDF</strong> – Sitzung abschliessen, Protokoll als PDF exportieren.</li>

@@ -1,6 +1,7 @@
 import { gremienStore } from '../stores/gremien.js'
 import { bearbeitenMixin } from '../utils/bearbeiten.js'
 import { ANTRAG_STATUS, EINTRAG_TYP_WAHL, PENDENZ_STATUS, TYP_BADGE, TYP_LABELS, formatDatum, stimmenText } from '../utils/labels.js'
+import Anhaenge from './Anhaenge.js'
 import ThemenbereichSelect from './ThemenbereichSelect.js'
 import PersonInput from './PersonInput.js'
 import FristFeld from './FristFeld.js'
@@ -14,7 +15,7 @@ import MenuDropdown from './MenuDropdown.js'
 // Ausnahme Kurzsitzung (antraegeFrei): Anträge werden direkt hier erfasst, formuliert und entschieden.
 export default {
   name: 'EintragListe',
-  components: { FristFeld, MenuDropdown, PersonInput, ThemenbereichSelect },
+  components: { Anhaenge, FristFeld, MenuDropdown, PersonInput, ThemenbereichSelect },
   mixins: [bearbeitenMixin],
   inject: { aenderung: { default: null } }, // Protokoll nach Abschluss: Klick auf einen Eintrag beantragt eine Änderung
   props: {
@@ -74,6 +75,7 @@ export default {
         <!-- Antrag: Antragstext bleibt wie im Vorprotokoll, Beratung und Beschluss lassen sich hier notieren -->
         <textarea v-if="aktiv === e.id && e.typ === 'antrag'" v-model.trim="e.notiz" v-wachsen class="nahtlos notiz" rows="1" placeholder="Notiz zu Beratung und Beschluss …"></textarea>
         <p v-else-if="e.typ === 'antrag' && e.notiz" class="notiz pre"><span class="leise">Notiz:</span> {{ e.notiz }}</p>
+        <Anhaenge v-if="e.anhaenge" :liste="e.anhaenge" :gremium-id="gremium.id" :darf="aktiv === e.id" />
         <div v-if="aktiv === e.id" class="row mt-1">
           <template v-if="e.typ === 'antrag'">
             <select v-model="e.antragStatus" class="btn-pille" title="Beschluss – Vertagt: kommt als neuer Antrag ins nächste Vorprotokoll">
@@ -164,7 +166,7 @@ export default {
     },
     // Neuer Eintrag entsteht direkt im Bearbeitungsmodus
     hinzufuegen() {
-      const eintrag = { id: crypto.randomUUID(), traktandumId: this.traktandumId, themenbereichId: this.themenbereichId, typ: this.neuerTyp, titel: '', inhalt: '' }
+      const eintrag = { id: crypto.randomUUID(), traktandumId: this.traktandumId, themenbereichId: this.themenbereichId, typ: this.neuerTyp, titel: '', inhalt: '', anhaenge: [] }
       this.typGeaendert(eintrag)
       this.eintraege.push(eintrag)
       this.oeffnen(eintrag)

@@ -2,6 +2,8 @@ import ThemenbereichSelect from './ThemenbereichSelect.js'
 import PersonenInput from './PersonenInput.js'
 import MenuDropdown from './MenuDropdown.js'
 import Unterpunkte from './Unterpunkte.js'
+import Anhaenge from './Anhaenge.js'
+import { sitzungenStore } from '../stores/sitzungen.js'
 import { bearbeitenMixin } from '../utils/bearbeiten.js'
 import { PUNKT_TYP, TRAKTANDUM_TYP, TYP_BADGE, formatDauer } from '../utils/labels.js'
 import { dauerSumme, istAntragPunkt, istBerechtigt, kindTyp, neuesTraktandum, neuesUntertraktandum, personenText } from '../utils/traktanden.js'
@@ -16,7 +18,8 @@ import { dauerSumme, istAntragPunkt, istBerechtigt, kindTyp, neuesTraktandum, ne
 // bei «Anträge» ist jeder Unterpunkt ein Antrag. Im Protokoll kommen keine Anträge mehr dazu.
 export default {
   name: 'TraktandenListe',
-  components: { MenuDropdown, PersonenInput, ThemenbereichSelect, Unterpunkte },
+  components: { Anhaenge, MenuDropdown, PersonenInput, ThemenbereichSelect, Unterpunkte },
+  inject: { anhangGremiumId: { default: () => () => '' } },
   mixins: [bearbeitenMixin],
   props: {
     traktanden: { type: Array, required: true },
@@ -75,6 +78,8 @@ export default {
         </div>
         <div v-if="aktiv === t.id" class="eingerueckt"><textarea v-model.trim="t.notiz" v-wachsen class="nahtlos notiz" rows="1" :placeholder="istAntragPunkt(t) ? 'Antragstext …' : 'Notiz …'"></textarea></div>
         <p v-else-if="t.notiz" class="notiz pre eingerueckt">{{ t.notiz }}</p>
+        <p v-if="pendenzInhalt(t)" class="notiz pre eingerueckt">{{ pendenzInhalt(t) }}</p>
+        <Anhaenge v-if="anhangGremiumId() && t.anhaenge" :liste="t.anhaenge" :gremium-id="anhangGremiumId()" :darf="aktiv === t.id" class="eingerueckt" />
         <div v-if="t.untertraktanden.length" class="eingerueckt">
           <Unterpunkte :liste="t.untertraktanden" :nummer="t._nr || String(i + 1)" :eltern-typ="kindTyp(t.typ)" :geerbt="hauptEditierbar(t)" :pruefen="pruefen" :aktiv-id="aktiv" klasse="editierbar" :bearbeiten="aktiv === t.id" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl" :nur-person="nurPerson" :themenbereiche="themenbereiche" :themenbereich-oben="t.themenbereichId" @klick="(u, darf) => subKlick(t, u, darf)" @fertig="aktiv = null" />
         </div>
@@ -105,6 +110,7 @@ export default {
     personenText,
     formatDauer,
     istAntragPunkt,
+    pendenzInhalt: sitzungenStore.pendenzInhalt,
     kindTyp,
     hauptEditierbar(t) {
       if (this.nurLesen) return false

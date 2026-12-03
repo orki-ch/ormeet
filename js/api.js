@@ -61,10 +61,21 @@ export const api = {
     localStorage.setItem(FREISCHALTUNG_KEY, JSON.stringify({ ...freischaltungen(), [api.token]: code }))
   },
 
+  kopfzeilen() {
+    return { 'X-Token': api.token, 'X-Freischaltung': freischaltungen()[api.token] || '', 'X-Superadmin-Ansicht': superadminAnsicht.aus ? 'aus' : '' }
+  },
+
+  // Angehängte Datei (Anhang eines Traktandums oder Eintrags) als Blob
+  async anhang(gremiumId, dateiId) {
+    const antwort = await fetch(`api.php?aktion=anhang_holen&gremium=${gremiumId}&id=${dateiId}`, { headers: api.kopfzeilen() })
+    if (!antwort.ok) throw new Error((await antwort.json().catch(() => ({}))).fehler || `Serverfehler ${antwort.status}`)
+    return antwort.blob()
+  },
+
   async anfrage(aktion, gremiumId = '', body = null) {
     const antwort = await fetch(`api.php?aktion=${aktion}&gremium=${gremiumId}`, {
       method: body ? 'POST' : 'GET',
-      headers: { 'X-Token': api.token, 'X-Freischaltung': freischaltungen()[api.token] || '', 'X-Superadmin-Ansicht': superadminAnsicht.aus ? 'aus' : '', 'Content-Type': 'application/json' },
+      headers: { ...api.kopfzeilen(), 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body),
     })
     const serverVersion = antwort.headers.get('X-Ormeet-Version')

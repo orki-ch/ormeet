@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 1.5.16
+- An Traktanden, Unterpunkte und Einträge im Protokoll lassen sich Links und Dateien anhängen. Sie erscheinen auch in der Protokoll-Ansicht und im PDF.
+- Offene Pendenzen zeigen im Vorprotokoll ihre Beschreibung.
+
 ## 1.5.15
 - Unterpunkte können im Vorprotokoll einen eigenen Themenbereich bekommen – oder wie bisher den des Punkts darüber übernehmen («wie darüber»). Ein abweichender Themenbereich erscheint als Badge, gilt für die Rechte nach Themenbereich und ist im Protokoll die Vorgabe für neue Einträge.
 - Hast du in einer Terminfindung schon abgestimmt, heisst der Knopf in der Übersicht «Ergebnis ansehen» statt «Abstimmen».

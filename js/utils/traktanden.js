@@ -14,6 +14,7 @@ export function neuesTraktandum(daten) {
     istAutomatischUebernommen: false,
     pendenzId: null, // übertragene Pendenz (wird am Original nachgeführt)
     antragId: null, // vertagter Antrag (wird im neuen Protokoll als neuer Antrag entschieden)
+    anhaenge: [], // Links und Dateien
     untertraktanden: [], // erben Bearbeitungsrechte und – ohne eigenen – den Themenbereich des Elements darüber
     ...daten,
   }
@@ -23,7 +24,7 @@ export function neuesTraktandum(daten) {
 export const MAX_TIEFE = 3
 
 export function neuesUntertraktandum(titel, daten = {}) {
-  return { id: crypto.randomUUID(), titel, notiz: '', typ: '', themenbereichId: '', verantwortliche: [], bearbeiter: [], istAutomatischUebernommen: false, pendenzId: null, antragId: null, untertraktanden: [], ...daten }
+  return { id: crypto.randomUUID(), titel, notiz: '', typ: '', themenbereichId: '', verantwortliche: [], bearbeiter: [], istAutomatischUebernommen: false, pendenzId: null, antragId: null, anhaenge: [], untertraktanden: [], ...daten }
 }
 
 // Wirksamer Themenbereich eines Punkts: sein eigener, sonst der des nächsten Elements darüber ('' = keiner)

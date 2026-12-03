@@ -60,6 +60,12 @@ function anwesenheiten(anwesend, abwesend, gaeste, rolleName, kurz = false) {
   return bloecke
 }
 
+// Links (mit Adresse) und Dateien (nur der Name) eines Punkts oder Eintrags
+function anhangBlock(punkt, rand = [0, 0, 0, 2]) {
+  const namen = (punkt.anhaenge || []).map((a) => (a.art === 'link' ? `${a.name} (${a.url})` : a.name))
+  return namen.length ? [{ text: `Anhänge: ${namen.join('; ')}`, style: 'klein', margin: rand }] : []
+}
+
 function pendenzenTabelle(pendenzen) {
   return tabelle(
     ['Pendenz', 'Wer', 'Bis wann', 'Status', 'Aus Sitzung'],
@@ -112,6 +118,7 @@ function unterpunktBloecke(liste, nummer, elternTyp, tiefe, eintraege = null, ue
     return [
       eintraege ? { text: unterpunktText(nr, elternTyp, u, tb.oben, tb.name), style: 'h4', margin: [einzug, 6, 0, 2] } : { text: unterpunktText(nr, elternTyp, u, tb.oben, tb.name), margin: [einzug, 2, 0, 0] },
       ...(notiz ? [{ text: u.notiz, style: eintraege ? 'notiz' : 'klein', margin: [einzug + (eintraege ? 10 : 0), 0, 0, 2] }] : []),
+      ...anhangBlock(u, [einzug + (eintraege ? 10 : 0), 0, 0, 2]),
       ...(pendenz ? [{ ...pendenz, margin: [einzug + 10, 0, 0, 6] }] : []),
       ...(eintraege ? eintraege(u.id).map((b) => ({ ...b, margin: [einzug + 10, 0, 0, 6] })) : []),
       ...unterpunktBloecke(u.untertraktanden || [], nr, kindTyp(typ), tiefe + 1, eintraege, uebertragen, { ...tb, oben: u.themenbereichId || tb.oben }),
@@ -132,6 +139,7 @@ function eintragBlock(eintrag, label = TYP_LABELS[eintrag.typ]) {
       { text: [{ text: `${label}: `, bold: true }, eintrag.titel] },
       ...(eintrag.inhalt ? [{ text: eintrag.inhalt }] : []),
       ...(eintrag.typ === 'antrag' ? beschlussBloecke(eintrag) : []),
+      ...anhangBlock(eintrag),
       ...(status ? [{ text: status, style: 'klein' }] : []),
     ],
   }
@@ -162,13 +170,16 @@ export function vorprotokollDokument({ gremium, sitzung, vorprotokoll, erwartete
   const abwesend = erwartete.filter((m) => !vorprotokoll.anwesendeMitgliederIds.includes(m.id))
 
   const mitDauer = vorprotokoll.traktanden.some((t) => t.dauer)
+  const inhaltVon = (punkt) => uebertragenePendenzen.find((p) => p.eintrag.id === punkt.pendenzId)?.eintrag.inhalt
   const traktandenZeilen = vorprotokoll.traktanden.map((t, i) => [
     `${t._nr || i + 1}`,
     {
       stack: [
         { text: [{ text: t.titel, bold: true }, ...(t.typ ? [{ text: `   ${PUNKT_TYP[t.typ]}`, style: 'klein' }] : [])] },
         ...(t.notiz ? [{ text: t.notiz, style: 'klein' }] : []),
-        ...unterpunktBloecke(t.untertraktanden, `${t._nr || i + 1}`, kindTyp(t.typ), 1, null, () => null, { oben: t.themenbereichId, name: themenbereichName }),
+        ...(inhaltVon(t) ? [{ text: inhaltVon(t), style: 'klein' }] : []),
+        ...anhangBlock(t),
+        ...unterpunktBloecke(t.untertraktanden, `${t._nr || i + 1}`, kindTyp(t.typ), 1, null, (u) => (inhaltVon(u) ? { text: inhaltVon(u), style: 'klein' } : null), { oben: t.themenbereichId, name: themenbereichName }),
       ],
     },
     themenbereichName(t.themenbereichId),
@@ -208,6 +219,7 @@ export function protokollDokument({ gremium, sitzung, vorprotokoll, protokoll, u
   const traktandenBloecke = vorprotokoll.traktanden.flatMap((t, i) => {
     const bloecke = [{ text: traktandumTitel(`${t._nr || i + 1}.`, t, themenbereichName, dauern[t.id]), style: 'h3' }]
     if (t.notiz && !istAntragPunkt(t)) bloecke.push({ text: t.notiz, style: 'notiz' })
+    bloecke.push(...anhangBlock(t, [10, 0, 0, 2]))
     // Übernommene Pendenz bzw. vertagter Antrag aus einer früheren Sitzung
     const uebertragen = (punkt) => {
       const treffer = punkt.pendenzId && uebertragenePendenzen.find((p) => p.eintrag.id === punkt.pendenzId)

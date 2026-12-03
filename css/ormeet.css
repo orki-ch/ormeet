@@ -1302,6 +1302,12 @@ input[type="radio"] {
   &.ohne-x {
     padding-right: 0.75rem;
   }
+  a, button:not(.chip-x) {
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
 }
 
 .chips {

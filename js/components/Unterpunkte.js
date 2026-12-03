@@ -1,5 +1,7 @@
 import MenuDropdown from './MenuDropdown.js'
 import PersonenInput from './PersonenInput.js'
+import Anhaenge from './Anhaenge.js'
+import { sitzungenStore } from '../stores/sitzungen.js'
 import { PUNKT_TYP, TRAKTANDUM_TYP, TYP_BADGE } from '../utils/labels.js'
 import { MAX_TIEFE, istAntragPunkt, kindTyp, neuesUntertraktandum, personenText } from '../utils/traktanden.js'
 
@@ -14,7 +16,7 @@ import { MAX_TIEFE, istAntragPunkt, kindTyp, neuesUntertraktandum, personenText 
 // Ein Antrag-Punkt (eigener Typ oder Unterpunkt einer Antragsliste) bekommt keine Unterpunkte.
 export default {
   name: 'Unterpunkte',
-  components: { MenuDropdown, PersonenInput },
+  components: { Anhaenge, MenuDropdown, PersonenInput },
   props: {
     liste: { type: Array, required: true },
     nummer: { type: String, required: true }, // Nummer des Elements darüber, z. B. «2» oder «2.1»
@@ -33,7 +35,7 @@ export default {
     themenbereichOben: { type: String, default: '' }, // wirksamer Themenbereich des Elements darüber («wie darüber»)
   },
   emits: ['klick', 'fertig'],
-  inject: { aenderung: { default: null } }, // Protokoll nach Abschluss: Klick auf den Kopf beantragt eine Änderung
+  inject: { aenderung: { default: null }, anhangGremiumId: { default: () => () => '' } }, // Protokoll nach Abschluss: Klick auf den Kopf beantragt eine Änderung
   template: `
     <div v-for="(u, j) in liste" :id="u.id" :key="u.id" class="sub" :class="[typKlasse(u), { [klasse]: !geerbt && darf(u) && !imEdit(u), editing: einzeln(u) }]" @click.stop="!imEdit(u) && $emit('klick', u, darf(u))">
       <div class="sub-kopf" @click="!imEdit(u) && !darf(u) && aenderung?.aktiv() && aenderung.oeffnen(u.id, nr(j) + ' ' + u.titel, $event)">
@@ -72,6 +74,8 @@ export default {
       </div>
       <textarea v-if="imEdit(u)" v-model.trim="u.notiz" v-wachsen class="nahtlos notiz" rows="1" :placeholder="istAntragPunkt(u, elternTyp) ? 'Antragstext …' : 'Notiz …'"></textarea>
       <p v-else-if="u.notiz && !(imProtokoll && istAntragPunkt(u, elternTyp))" class="notiz pre">{{ u.notiz }}</p>
+      <p v-if="!imProtokoll && pendenzInhalt(u)" class="notiz pre">{{ pendenzInhalt(u) }}</p>
+      <Anhaenge v-if="anhangGremiumId() && u.anhaenge" :liste="u.anhaenge" :gremium-id="anhangGremiumId()" :darf="imEdit(u)" />
       <slot :u="u" :nr="nr(j)" :typ="elternTyp || u.typ" :darf="darf(u)" :tb="wirksam(u)"></slot>
       <Unterpunkte v-if="u.untertraktanden?.length" :liste="u.untertraktanden" :nummer="nr(j)" :tiefe="tiefe + 1" :eltern-typ="kindTyp(elternTyp || u.typ)" :geerbt="darf(u)" :pruefen="pruefen" :aktiv-id="aktivId" :klasse="klasse" :bearbeiten="imEdit(u)" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl" :nur-person="nurPerson" :im-protokoll="imProtokoll" :themenbereiche="themenbereiche" :themenbereich-oben="wirksam(u)" @klick="(k, d) => $emit('klick', k, d)" @fertig="$emit('fertig')">
         <template v-for="(_, name) in $slots" #[name]="scope"><slot :name="name" v-bind="scope"></slot></template>
@@ -102,6 +106,7 @@ export default {
       return tb ? { backgroundColor: tb.farbe + '1f', color: tb.farbe } : {}
     },
     personenText,
+    pendenzInhalt: sitzungenStore.pendenzInhalt,
     neuesUntertraktandum,
     istAntragPunkt,
     kindTyp,

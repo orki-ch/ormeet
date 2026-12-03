@@ -99,6 +99,9 @@ export default {
 
     <p v-else class="muted">Zu diesem Link wurde kein Vorprotokoll gefunden.</p>
   `,
+  provide() {
+    return { anhangGremiumId: () => this.vorprotokoll && this.gremium.id }
+  },
   data() {
     return { kopiert: '', rechteFuer: '', einladungOffen: false }
   },

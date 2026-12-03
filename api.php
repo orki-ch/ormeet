@@ -2845,6 +2845,81 @@ if ($aktion === 'laden') {
   antwort($antwort);
 }
 
+// --- Anhänge: Dateien zu Traktanden und Protokolleinträgen -------------------
+// Links stehen nur im Gremium-Datensatz (anhaenge[] am Punkt / Eintrag). Dateien liegen einzeln verschlüsselt in
+// data/anhaenge/<gremiumId>/<id>.bin und lassen sich nur abrufen, wenn der Zugriff den Punkt / Eintrag sieht, der sie enthält.
+const ANHANG_MAX = 5 * 1024 * 1024;
+const ANHANG_ENDUNGEN = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'txt', 'csv', 'png', 'jpg', 'jpeg', 'gif', 'webp'];
+const UUID_MUSTER = '/^[0-9a-f-]{36}$/';
+
+function anhangOrdner($gremiumId) {
+  dateiVon($gremiumId); // prüft die ID
+  return DATEN_ORDNER . "/anhaenge/$gremiumId";
+}
+
+// Alle Anhänge im Datensatz (Vorprotokoll-Traktanden samt Unterpunkten und Protokolleinträge)
+function anhaengeSammeln(array $bundle) {
+  $alle = [];
+  $punkte = function (array $liste) use (&$punkte, &$alle) {
+    foreach ($liste as $t) {
+      foreach ($t['anhaenge'] ?? [] as $a) $alle[] = $a;
+      $punkte($t['untertraktanden'] ?? []);
+    }
+  };
+  foreach ($bundle['vorprotokolle'] ?? [] as $vp) $punkte($vp['traktanden'] ?? []);
+  foreach ($bundle['protokolle'] ?? [] as $p) foreach ($p['eintraege'] ?? [] as $e) foreach ($e['anhaenge'] ?? [] as $a) $alle[] = $a;
+  return $alle;
+}
+
+// Dateien, auf die nichts mehr verweist, nach einer Stunde löschen (so überstehen frisch hochgeladene bis zum Speichern)
+function anhaengeAufraeumen($gremiumId, array $bundle) {
+  $ordner = anhangOrdner($gremiumId);
+  if (!is_dir($ordner)) return;
+  $benutzt = array_column(array_filter(anhaengeSammeln($bundle), fn($a) => !empty($a['dateiId'])), 'dateiId', 'dateiId');
+  foreach (glob("$ordner/*.bin") as $pfad) {
+    if (!isset($benutzt[basename($pfad, '.bin')]) && filemtime($pfad) < time() - 3600) unlink($pfad);
+  }
+}
+
+if ($aktion === 'anhang_hochladen' || $aktion === 'anhang_holen') {
+  $nurLesen = $rolle === 'gremium' && ($zugriff['rechte']['sitzungen'] ?? 'keine') !== 'bearbeiten';
+  if (!$eigenes || in_array($rolle, ['verfolger', 'themenbereich', 'keine'], true) || ($rolle === 'gremium' && ($zugriff['rechte']['sitzungen'] ?? 'keine') === 'keine')) {
+    antwort(['fehler' => 'Kein Zugriff auf Anhänge dieses Gremiums'], 403);
+  }
+  if (!file_exists(dateiVon($gremiumId))) antwort(['fehler' => 'Gremium nicht gefunden'], 404);
+  $ordner = anhangOrdner($gremiumId);
+}
+
+if ($aktion === 'anhang_hochladen') {
+  if ($nurLesen) antwort(['fehler' => 'Mit diesem Zugang kannst du keine Dateien anhängen'], 403);
+  $name = basename(str_replace('\\', '/', (string) ($eingabe['name'] ?? '')));
+  $name = trim(preg_replace('/[^\p{L}\p{N} ._()-]/u', '_', $name));
+  if (!in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), ANHANG_ENDUNGEN, true)) {
+    antwort(['fehler' => 'Dieser Dateityp ist nicht erlaubt. Erlaubt sind: ' . implode(', ', ANHANG_ENDUNGEN)], 400);
+  }
+  $inhalt = base64_decode((string) ($eingabe['inhalt'] ?? ''), true);
+  if ($inhalt === false || $inhalt === '') antwort(['fehler' => 'Die Datei ist leer oder beschädigt'], 400);
+  if (strlen($inhalt) > ANHANG_MAX) antwort(['fehler' => 'Die Datei ist zu gross (höchstens ' . (ANHANG_MAX / 1048576) . ' MB)'], 413);
+  if (!is_dir($ordner)) mkdir($ordner, 0750, true);
+  $id = uuid();
+  dateiSchreiben("$ordner/$id.bin", $inhalt);
+  antwort(['id' => $id, 'name' => $name, 'groesse' => strlen($inhalt)]);
+}
+
+if ($aktion === 'anhang_holen') {
+  $id = (string) ($_GET['id'] ?? '');
+  $treffer = null;
+  if (preg_match(UUID_MUSTER, $id)) {
+    foreach (anhaengeSammeln(bereinigen(lesen(dateiVon($gremiumId)), $zugriff)) as $a) if (($a['dateiId'] ?? '') === $id) $treffer = $a;
+  }
+  if (!$treffer || !file_exists("$ordner/$id.bin")) antwort(['fehler' => 'Datei nicht gefunden'], 404);
+  $name = preg_replace('/[^\p{L}\p{N} ._()-]/u', '_', (string) ($treffer['name'] ?? 'Datei'));
+  header('Content-Type: application/octet-stream'); // nie im Browser darstellen
+  header('Content-Disposition: attachment; filename="' . addcslashes($name, '"\\') . '"; filename*=UTF-8\'\'' . rawurlencode($name));
+  echo dateiLesen("$ordner/$id.bin");
+  exit;
+}
+
 // --- Speichern --------------------------------------------------
 if ($aktion === 'speichern') {
   $aenderungen = $eingabe;
@@ -2928,6 +3003,7 @@ if ($aktion === 'speichern') {
   fwrite($handle, verschluesseln(json_encode($bundle, JSON_UNESCAPED_UNICODE)));
   flock($handle, LOCK_UN);
   fclose($handle);
+  anhaengeAufraeumen($gremiumId, $bundle);
   antwort(['ok' => true, 'gleichzeitig' => $gleichzeitig, 'zusammengefuehrt' => !empty($GLOBALS['zusammengefuehrt'])]);
 }
 
@@ -3050,6 +3126,7 @@ if ($aktion === 'loeschen') {
   if (!$istAdmin) antwort(['fehler' => 'Nur der Superadmin oder der Eigentümer kann Gremien löschen'], 403);
   $datei = dateiVon($gremiumId);
   if (file_exists($datei)) unlink($datei);
+  foreach (glob(anhangOrdner($gremiumId) . '/*.bin') ?: [] as $anhang) unlink($anhang);
   antwort(['ok' => true]);
 }
 
