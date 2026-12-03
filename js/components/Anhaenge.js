@@ -1,5 +1,5 @@
 import { api } from '../api.js'
-import { bestaetigen, eingabe, hinweis } from '../utils/dialog.js'
+import { bestaetigen, hinweis } from '../utils/dialog.js'
 
 // Links und Dateien an einem Traktandum, Unterpunkt oder Protokolleintrag (liste = dessen anhaenge[], direkt bearbeitet).
 // Link: { id, art: 'link', name, url } · Datei: { id, art: 'datei', name, dateiId, groesse } (Datei liegt verschlüsselt auf dem Server).
@@ -20,23 +20,34 @@ export default {
         <button v-if="darf" type="button" class="chip-x" title="Entfernen" @click="entfernen(a)">✕</button>
       </span>
       <template v-if="darf">
-        <button type="button" class="btn-pille" @click="linkHinzufuegen">+ Link</button>
+        <template v-if="linkOffen">
+          <input ref="linkFeld" v-model.trim="linkUrl" type="url" class="input klein w-lg" placeholder="https://…" @keydown.enter.prevent="linkHinzufuegen" />
+          <button type="button" class="btn-pille" @click="linkHinzufuegen">Hinzufügen</button>
+          <button type="button" class="btn-pille" @click="linkOffen = false">Abbrechen</button>
+        </template>
+        <button v-else type="button" class="btn-pille" @click="linkOeffnen">+ Link</button>
         <button type="button" class="btn-pille" :disabled="laedt" @click="$refs.datei.click()">{{ laedt ? 'Lädt hoch …' : '+ Datei' }}</button>
         <input ref="datei" type="file" hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.png,.jpg,.jpeg,.gif,.webp" @change="dateiHinzufuegen" />
       </template>
     </div>
   `,
   data() {
-    return { laedt: false }
+    return { laedt: false, linkOffen: false, linkUrl: '' }
   },
   methods: {
     sicher: (url) => /^https?:\/\//i.test(url || ''),
     groesse: (byte) => (byte >= 1048576 ? (byte / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(byte / 1024)) + ' KB'),
-    async linkHinzufuegen() {
-      const url = ((await eingabe('Adresse des Links (beginnt mit https://)', { titel: 'Link anhängen', platzhalter: 'https://', ja: 'Hinzufügen' })) || '').trim()
+    linkOeffnen() {
+      this.linkUrl = ''
+      this.linkOffen = true
+      this.$nextTick(() => this.$refs.linkFeld?.focus())
+    },
+    linkHinzufuegen() {
+      const url = this.linkUrl
       if (!url) return
       if (!this.sicher(url)) return hinweis('Der Link muss mit https:// oder http:// beginnen.')
       this.liste.push({ id: crypto.randomUUID(), art: 'link', name: url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''), url })
+      this.linkOffen = false
     },
     async dateiHinzufuegen(ereignis) {
       const datei = ereignis.target.files[0]

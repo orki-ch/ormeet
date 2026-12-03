@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 1.5.17
+- Übernommene Pendenzen lassen sich im Vorprotokoll mit einer Frist versehen, wie später im Protokoll.
+- Links werden direkt im Feld unter dem Traktandum eingetragen.
+
 ## 1.5.16
 - An Traktanden, Unterpunkte und Einträge im Protokoll lassen sich Links und Dateien anhängen. Sie erscheinen auch in der Protokoll-Ansicht und im PDF.
 - Offene Pendenzen zeigen im Vorprotokoll ihre Beschreibung.

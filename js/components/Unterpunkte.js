@@ -1,7 +1,7 @@
 import MenuDropdown from './MenuDropdown.js'
 import PersonenInput from './PersonenInput.js'
 import Anhaenge from './Anhaenge.js'
-import { sitzungenStore } from '../stores/sitzungen.js'
+import PendenzUebernommen from './PendenzUebernommen.js'
 import { PUNKT_TYP, TRAKTANDUM_TYP, TYP_BADGE } from '../utils/labels.js'
 import { MAX_TIEFE, istAntragPunkt, kindTyp, neuesUntertraktandum, personenText } from '../utils/traktanden.js'
 
@@ -16,7 +16,7 @@ import { MAX_TIEFE, istAntragPunkt, kindTyp, neuesUntertraktandum, personenText 
 // Ein Antrag-Punkt (eigener Typ oder Unterpunkt einer Antragsliste) bekommt keine Unterpunkte.
 export default {
   name: 'Unterpunkte',
-  components: { Anhaenge, MenuDropdown, PersonenInput },
+  components: { Anhaenge, PendenzUebernommen, MenuDropdown, PersonenInput },
   props: {
     liste: { type: Array, required: true },
     nummer: { type: String, required: true }, // Nummer des Elements darüber, z. B. «2» oder «2.1»
@@ -74,7 +74,7 @@ export default {
       </div>
       <textarea v-if="imEdit(u)" v-model.trim="u.notiz" v-wachsen class="nahtlos notiz" rows="1" :placeholder="istAntragPunkt(u, elternTyp) ? 'Antragstext …' : 'Notiz …'"></textarea>
       <p v-else-if="u.notiz && !(imProtokoll && istAntragPunkt(u, elternTyp))" class="notiz pre">{{ u.notiz }}</p>
-      <p v-if="!imProtokoll && pendenzInhalt(u)" class="notiz pre">{{ pendenzInhalt(u) }}</p>
+      <PendenzUebernommen v-if="!imProtokoll && u.pendenzId" :punkt="u" :darf="imEdit(u)" />
       <Anhaenge v-if="anhangGremiumId() && u.anhaenge" :liste="u.anhaenge" :gremium-id="anhangGremiumId()" :darf="imEdit(u)" />
       <slot :u="u" :nr="nr(j)" :typ="elternTyp || u.typ" :darf="darf(u)" :tb="wirksam(u)"></slot>
       <Unterpunkte v-if="u.untertraktanden?.length" :liste="u.untertraktanden" :nummer="nr(j)" :tiefe="tiefe + 1" :eltern-typ="kindTyp(elternTyp || u.typ)" :geerbt="darf(u)" :pruefen="pruefen" :aktiv-id="aktivId" :klasse="klasse" :bearbeiten="imEdit(u)" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl" :nur-person="nurPerson" :im-protokoll="imProtokoll" :themenbereiche="themenbereiche" :themenbereich-oben="wirksam(u)" @klick="(k, d) => $emit('klick', k, d)" @fertig="$emit('fertig')">
@@ -106,7 +106,6 @@ export default {
       return tb ? { backgroundColor: tb.farbe + '1f', color: tb.farbe } : {}
     },
     personenText,
-    pendenzInhalt: sitzungenStore.pendenzInhalt,
     neuesUntertraktandum,
     istAntragPunkt,
     kindTyp,

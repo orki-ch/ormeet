@@ -170,7 +170,10 @@ export function vorprotokollDokument({ gremium, sitzung, vorprotokoll, erwartete
   const abwesend = erwartete.filter((m) => !vorprotokoll.anwesendeMitgliederIds.includes(m.id))
 
   const mitDauer = vorprotokoll.traktanden.some((t) => t.dauer)
-  const inhaltVon = (punkt) => uebertragenePendenzen.find((p) => p.eintrag.id === punkt.pendenzId)?.eintrag.inhalt
+  const inhaltVon = (punkt) => {
+    const treffer = uebertragenePendenzen.find((p) => p.eintrag.id === punkt.pendenzId)
+    return treffer ? [treffer.eintrag.inhalt, fristText(treffer.eintrag, treffer.sitzung).replace(/^bis /, 'Frist: ')].filter(Boolean).join('\n') : ''
+  }
   const traktandenZeilen = vorprotokoll.traktanden.map((t, i) => [
     `${t._nr || i + 1}`,
     {

@@ -114,11 +114,6 @@ export const sitzungenStore = {
     }
   },
 
-  // Beschreibung einer übernommenen Pendenz (live vom Original), sonst ''
-  pendenzInhalt(punkt) {
-    return (punkt.pendenzId && sitzungenStore.eintragById(punkt.pendenzId)?.eintrag.inhalt) || ''
-  },
-
   // Offene / in Bearbeitung befindliche Pendenzen aus Sitzungen vor dem angegebenen Datum
   offenePendenzen(gremiumId, vorDatum) {
     return sitzungenStore
