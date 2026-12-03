@@ -4,7 +4,7 @@ import { sync, recht } from '../stores/sync.js'
 import { neuerKey } from '../utils/keys.js'
 import { rolleIm, zurueckZu } from '../utils/rechte.js'
 import MenuDropdown from '../components/MenuDropdown.js'
-import { ANTRAG_STATUS, PENDENZ_STATUS, PENDENZ_STATUS_KLASSE, formatDatum, stimmenText } from '../utils/labels.js'
+import { ANTRAG_STATUS, PENDENZ_STATUS, PENDENZ_STATUS_KLASSE, formatDatum, stimmenText, zugewiesenText } from '../utils/labels.js'
 import { bestaetigen } from '../utils/dialog.js'
 
 export default {
@@ -47,7 +47,7 @@ export default {
             <span class="nowrap">{{ formatDatum(sitzung.datum) }}</span>
             <strong>{{ eintrag.titel }}</strong>
             <span class="muted">{{ eintrag.inhalt }}</span>
-            <span>{{ eintrag.zugewiesenAnName || '–' }}</span>
+            <span>{{ zugewiesenText(eintrag) || '–' }}</span>
             <span class="nowrap">{{ fristText(eintrag, sitzung).replace(/^bis /, '') || '–' }}</span>
             <span><span class="badge" :class="PENDENZ_STATUS_KLASSE[eintrag.pendenzStatus]">{{ PENDENZ_STATUS[eintrag.pendenzStatus] }}</span></span>
           </div>
@@ -147,6 +147,7 @@ export default {
     },
   },
   methods: {
+    zugewiesenText,
     fristText,
     formatDatum,
     stimmenText,

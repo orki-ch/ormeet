@@ -136,7 +136,7 @@ export default {
 
           <div class="eingerueckt mt-2 stack-sm">
             <!-- Übertragene Pendenz aus früherer Sitzung (Status wird am Original aktualisiert) -->
-            <PendenzUebertragen v-if="uebertragene[t.pendenzId]" :eintrag="uebertragene[t.pendenzId].eintrag" :sitzung="uebertragene[t.pendenzId].sitzung" :personen="personen" :darf="darfTraktandum(t)" />
+            <PendenzUebertragen v-if="uebertragene[t.pendenzId]" :eintrag="uebertragene[t.pendenzId].eintrag" :sitzung="uebertragene[t.pendenzId].sitzung" :personen="zuweisAuswahl" :darf="darfTraktandum(t)" />
 
             <!-- Vertagter Antrag aus früherer Sitzung: wird hier als neuer Antrag entschieden -->
             <p v-if="uebertrageneAntraege[t.antragId]" class="pendenz-uebertragen">
@@ -145,18 +145,18 @@ export default {
             </p>
 
             <!-- Eine Antragsliste hat selbst keine Einträge: die Anträge sind ihre Unterpunkte -->
-            <EintragListe v-if="t.typ !== 'antraege' && (t.typ !== 'pendenzen' || protokoll.eintraege.some((e) => e.traktandumId === t.id))" :traktandum-id="t.id" :themenbereich-id="t.themenbereichId" :eintraege="protokoll.eintraege" :gremium="gremium" :personen="personen" :nur-lesen="!darfTraktandum(t)" :person-id="person?.id" :typ="kindTyp(wirksamerTyp(t))" :antraege-frei="kurz" :erlaubte-typen="typenFuer(t)" :darf-eintrag="zuschnitt?.eintrag" />
+            <EintragListe v-if="t.typ !== 'antraege' && (t.typ !== 'pendenzen' || protokoll.eintraege.some((e) => e.traktandumId === t.id))" :traktandum-id="t.id" :themenbereich-id="t.themenbereichId" :eintraege="protokoll.eintraege" :gremium="gremium" :personen="personen" :nur-lesen="!darfTraktandum(t)" :person="person" :typ="kindTyp(wirksamerTyp(t))" :antraege-frei="kurz" :erlaubte-typen="typenFuer(t)" :darf-eintrag="zuschnitt?.eintrag" />
 
             <Unterpunkte :liste="t.untertraktanden" :nummer="t._nr || String(i + 1)" :eltern-typ="kindTyp(t.typ)" :geerbt="darfTraktandum(t)" :pruefen="darfEigenen" :themenbereiche="gremium.themenbereiche" :themenbereich-oben="t.themenbereichId" im-protokoll>
               <template #default="{ u, typ, darf, tb }">
                 <!-- Übernommene Pendenzen und vertagte Anträge stehen seit 1.4.09 dort, wo sie zuletzt waren – auch als Unterpunkt -->
-                <PendenzUebertragen v-if="uebertragene[u.pendenzId]" class="mt-1" :eintrag="uebertragene[u.pendenzId].eintrag" :sitzung="uebertragene[u.pendenzId].sitzung" :personen="personen" :darf="darf" />
+                <PendenzUebertragen v-if="uebertragene[u.pendenzId]" class="mt-1" :eintrag="uebertragene[u.pendenzId].eintrag" :sitzung="uebertragene[u.pendenzId].sitzung" :personen="zuweisAuswahl" :darf="darf" />
                 <p v-if="uebertrageneAntraege[u.antragId]" class="pendenz-uebertragen mt-1">
                   <span class="badge violett" style="margin-right: 0.25rem">Vertagt</span>
                   an der Sitzung vom {{ formatDatum(uebertrageneAntraege[u.antragId].sitzung.datum) }} – unten als neuer Antrag entscheiden.
                 </p>
                 <div v-if="typ !== 'antraege' && typ !== 'pendenzen'" class="mt-1">
-                  <EintragListe :traktandum-id="u.id" :themenbereich-id="tb" :eintraege="protokoll.eintraege" :gremium="gremium" :personen="personen" :nur-lesen="!darf && !zuschnitt" :person-id="person?.id" :typ="typ" :erlaubte-typen="typenFuer(u)" :darf-eintrag="zuschnitt?.eintrag" />
+                  <EintragListe :traktandum-id="u.id" :themenbereich-id="tb" :eintraege="protokoll.eintraege" :gremium="gremium" :personen="personen" :nur-lesen="!darf && !zuschnitt" :person="person" :typ="typ" :erlaubte-typen="typenFuer(u)" :darf-eintrag="zuschnitt?.eintrag" />
                 </div>
               </template>
             </Unterpunkte>
@@ -423,6 +423,9 @@ export default {
     },
     personen() {
       return gremienStore.personen(this.gremium.id, this.protokoll.gaeste)
+    },
+    zuweisAuswahl() {
+      return gremienStore.zuweisAuswahl(this.gremium.id, this.personen)
     },
     abwesende() {
       if (this.kurz) return [] // Kurzsitzung: es gibt nur Teilnehmende, niemand gilt als entschuldigt

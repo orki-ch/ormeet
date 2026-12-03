@@ -1,4 +1,4 @@
-import { ANTRAG_STATUS, PENDENZ_STATUS, PUNKT_TYP, TYP_LABELS, formatDatum, formatDauer, stimmenText } from '../utils/labels.js'
+import { ANTRAG_STATUS, PENDENZ_STATUS, PUNKT_TYP, TYP_LABELS, formatDatum, formatDauer, stimmenText, zugewiesenText } from '../utils/labels.js'
 import { fristText } from '../stores/sitzungen.js'
 import { allePunkte, dauerSumme, istEintragPunkt, kindTyp, personenText } from '../utils/traktanden.js'
 
@@ -71,7 +71,7 @@ function pendenzenTabelle(pendenzen) {
     ['Pendenz', 'Wer', 'Bis wann', 'Status', 'Aus Sitzung'],
     pendenzen.map(({ eintrag, sitzung }) => [
       { stack: [eintrag.titel, ...(eintrag.inhalt ? [{ text: eintrag.inhalt, style: 'klein' }] : [])] },
-      eintrag.zugewiesenAnName || '–',
+      zugewiesenText(eintrag) || '–',
       fristText(eintrag, sitzung).replace(/^bis /, '') || '–',
       PENDENZ_STATUS[eintrag.pendenzStatus],
       formatDatum(sitzung.datum),
@@ -129,7 +129,7 @@ function unterpunktBloecke(liste, nummer, elternTyp, tiefe, eintraege = null, ue
 function eintragBlock(eintrag, label = TYP_LABELS[eintrag.typ]) {
   let status = ''
   if (eintrag.typ === 'pendenz') {
-    status = [PENDENZ_STATUS[eintrag.pendenzStatus], eintrag.zugewiesenAnName, fristText(eintrag)]
+    status = [PENDENZ_STATUS[eintrag.pendenzStatus], zugewiesenText(eintrag), fristText(eintrag)]
       .filter(Boolean)
       .join(' · ')
   }

@@ -56,6 +56,11 @@ export const gremienStore = {
     return [...gremienStore.personen(gremiumId, gaeste), ...rollen, ...GRUPPEN]
   },
 
+  // Zuweisung einer Pendenz: Personen (Mitglieder + Gäste) sowie Rollen und Gruppen des Gremiums
+  zuweisAuswahl(gremiumId, personen) {
+    return [...personen, ...gremienStore.bearbeiterAuswahl(gremiumId).filter((p) => /^(rolle|gruppe):/.test(p.id))]
+  },
+
   // Mitglied oder Gast zu einer ID (für Berechtigungsprüfung)
   person(gremiumId, gaeste, personId) {
     const gremium = gremienStore.byId(gremiumId)

@@ -1332,6 +1332,12 @@ input[type="radio"] {
     outline: none;
     padding: 0.2rem;
   }
+  /* Kompakte Zeile (Einträge): wächst mit, wenn die Chips umbrechen */
+  &.klein {
+    height: auto;
+    min-height: 2rem;
+    padding: 0.2rem 0.5rem;
+  }
   /* Mehrfachauswahl: Auswahl hinter den Pillen */
   select {
     flex: 1 1 9rem;

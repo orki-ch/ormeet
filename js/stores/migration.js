@@ -108,7 +108,13 @@ export function ergaenzeFelder(bundle) {
         e.notiz ??= '' // Notiz zu Beratung und Beschluss (seit 1.4.13)
       }
       if (e.typ !== 'pendenz') return
-      e.zugewiesenAnName ??= gremium.mitglieder.find((m) => m.id === e.zugewiesenAn)?.name || ''
+      // Zuweisung: früher eine Person (zugewiesenAn / zugewiesenAnName), jetzt eine Liste (Personen, Rollen, Gruppen)
+      if (!e.zugewiesen) {
+        const name = e.zugewiesenAnName || gremium.mitglieder.find((m) => m.id === e.zugewiesenAn)?.name || ''
+        e.zugewiesen = name ? [{ id: e.zugewiesenAn || null, name }] : []
+      }
+      delete e.zugewiesenAn
+      delete e.zugewiesenAnName
       e.faelligBis ??= ''
     })
   })
@@ -142,6 +148,9 @@ function traktandum(t, personen) {
   t.pendenzId ??= null
   t.antragId ??= null
   t.anhaenge ??= [] // Links und Dateien
+  t.pendenzStatus ??= 'offen' // Typ Pendenz im Vorprotokoll: Status, Zuweisung und Frist
+  t.zugewiesen ??= []
+  t.faelligBis ??= ''
   unterpunkte(t)
 }
 
@@ -161,6 +170,9 @@ function unterpunkte(eintrag, elternTyp = '') {
     u.pendenzId ??= null
     u.antragId ??= null
     u.anhaenge ??= []
+    u.pendenzStatus ??= 'offen'
+    u.zugewiesen ??= []
+    u.faelligBis ??= ''
     unterpunkte(u, kindTyp(typ))
   })
 }

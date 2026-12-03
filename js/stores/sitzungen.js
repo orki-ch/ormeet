@@ -320,7 +320,9 @@ export const sitzungenStore = {
       const { eintrag } = treffer
       einfuegen(treffer, {
         titel: `Pendenz: ${eintrag.titel}`,
-        verantwortliche: eintrag.zugewiesenAnName ? [{ id: eintrag.zugewiesenAn || null, name: eintrag.zugewiesenAnName }] : [],
+        // Personen werden verantwortlich, Rollen und Gruppen dürfen den Punkt zusätzlich bearbeiten
+        verantwortliche: eintrag.zugewiesen.filter((p) => !/^(rolle|gruppe):/.test(p.id || '')).map((p) => ({ ...p })),
+        bearbeiter: eintrag.zugewiesen.filter((p) => /^(rolle|gruppe):/.test(p.id || '')).map((p) => ({ ...p })),
         pendenzId: eintrag.id,
       })
     })
@@ -368,8 +370,8 @@ export const sitzungenStore = {
   },
 
   // Im Vorprotokoll erfasste Anträge und Pendenzen (Traktandum / Unterpunkt vom Typ Antrag bzw. Pendenz ohne Unterpunkte)
-  // werden beim Start des Protokolls zu offenen Einträgen – Titel und Notiz sind der Antrag bzw. die Pendenz (zugewiesen
-  // an die erste verantwortliche Person). Vertagte Anträge: siehe ergaenzeAntraege.
+  // werden beim Start des Protokolls zu offenen Einträgen – Titel und Notiz sind der Antrag bzw. die Pendenz (Status,
+  // Zuweisung und Frist der Pendenz stehen schon im Vorprotokoll). Vertagte Anträge: siehe ergaenzeAntraege.
   uebernimmEintraege(protokoll, vorprotokoll) {
     vorprotokoll.traktanden.forEach((t) =>
       punkteMitElternTyp(t)
@@ -378,8 +380,7 @@ export const sitzungenStore = {
           const typ = elternTyp || punkt.typ
           const gemeinsam = { id: crypto.randomUUID(), traktandumId: punkt.id, themenbereichId: wirksamerThemenbereich(t, punkt.id), typ, titel: punkt.titel, inhalt: punkt.notiz, anhaenge: [] }
           if (typ === 'pendenz') {
-            const person = punkt.verantwortliche[0]
-            protokoll.eintraege.push({ ...gemeinsam, pendenzStatus: 'offen', zugewiesenAn: person?.id || null, zugewiesenAnName: person?.name || '', faelligBis: '', ausVorprotokoll: true })
+            protokoll.eintraege.push({ ...gemeinsam, pendenzStatus: punkt.pendenzStatus || 'offen', zugewiesen: (punkt.zugewiesen || []).map((p) => ({ ...p })), faelligBis: punkt.faelligBis || '', ausVorprotokoll: true })
           } else {
             protokoll.eintraege.push({
               ...gemeinsam,

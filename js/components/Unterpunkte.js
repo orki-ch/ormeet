@@ -1,6 +1,7 @@
 import MenuDropdown from './MenuDropdown.js'
 import PersonenInput from './PersonenInput.js'
 import Anhaenge from './Anhaenge.js'
+import PendenzFelder from './PendenzFelder.js'
 import PendenzUebernommen from './PendenzUebernommen.js'
 import { PUNKT_TYP, TRAKTANDUM_TYP, TYP_BADGE } from '../utils/labels.js'
 import { MAX_TIEFE, istEintragPunkt, kindTyp, notizPlatzhalter, neuesUntertraktandum, personenText } from '../utils/traktanden.js'
@@ -16,7 +17,7 @@ import { MAX_TIEFE, istEintragPunkt, kindTyp, notizPlatzhalter, neuesUntertrakta
 // Ein Antrag-Punkt (eigener Typ oder Unterpunkt einer Antragsliste) bekommt keine Unterpunkte.
 export default {
   name: 'Unterpunkte',
-  components: { Anhaenge, PendenzUebernommen, MenuDropdown, PersonenInput },
+  components: { Anhaenge, PendenzFelder, PendenzUebernommen, MenuDropdown, PersonenInput },
   props: {
     liste: { type: Array, required: true },
     nummer: { type: String, required: true }, // Nummer des Elements darüber, z. B. «2» oder «2.1»
@@ -74,7 +75,8 @@ export default {
       </div>
       <textarea v-if="imEdit(u)" v-model.trim="u.notiz" v-wachsen class="nahtlos notiz" rows="1" :placeholder="notizPlatzhalter(u, elternTyp)"></textarea>
       <p v-else-if="u.notiz && !(imProtokoll && istEintragPunkt(u, elternTyp))" class="notiz pre">{{ u.notiz }}</p>
-      <PendenzUebernommen v-if="!imProtokoll && u.pendenzId" :punkt="u" :darf="imEdit(u)" />
+      <PendenzUebernommen v-if="!imProtokoll && u.pendenzId" :punkt="u" :auswahl="bearbeiterAuswahl" :darf="imEdit(u)" />
+      <PendenzFelder v-else-if="!imProtokoll && (elternTyp || u.typ) === 'pendenz'" :daten="u" :auswahl="bearbeiterAuswahl" :darf="imEdit(u)" />
       <Anhaenge v-if="anhangGremiumId() && u.anhaenge" :liste="u.anhaenge" :gremium-id="anhangGremiumId()" :darf="imEdit(u)" />
       <slot :u="u" :nr="nr(j)" :typ="elternTyp || u.typ" :darf="darf(u)" :tb="wirksam(u)"></slot>
       <Unterpunkte v-if="u.untertraktanden?.length" :liste="u.untertraktanden" :nummer="nr(j)" :tiefe="tiefe + 1" :eltern-typ="kindTyp(elternTyp || u.typ)" :geerbt="darf(u)" :pruefen="pruefen" :aktiv-id="aktivId" :klasse="klasse" :bearbeiten="imEdit(u)" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl" :nur-person="nurPerson" :im-protokoll="imProtokoll" :themenbereiche="themenbereiche" :themenbereich-oben="wirksam(u)" @klick="(k, d) => $emit('klick', k, d)" @fertig="$emit('fertig')">

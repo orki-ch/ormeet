@@ -1,7 +1,7 @@
 import { sync, recht } from '../stores/sync.js'
 import { gremienStore } from '../stores/gremien.js'
 import { sitzungenStore } from '../stores/sitzungen.js'
-import { istBerechtigt } from './traktanden.js'
+import { istBerechtigt, istZugewiesen } from './traktanden.js'
 
 // Wirksame Rolle im Gremium: ein Konto ist dort Eigentümer (-> 'admin') oder verknüpftes Mitglied (-> 'person')
 export function rolleIm(gremiumId) {
@@ -338,7 +338,7 @@ export function zuschnittSicht(sitzung) {
   const rechte = istLinkZugriff() ? typRechte(linkVonZugriff(sitzung)) : typRechte(null)
   const darfRegel = (art, wert) => z.regeln.some((r) => r.modus === 'bearbeiten' && r.art === art && r.id === wert)
   // Einträge: im bearbeitbaren Punkt, mit bearbeitbarem Themenbereich, Pendenz einer bearbeitbaren Person oder freigegebener Typ
-  const eintrag = (e) => bearbeiten.has(e.traktandumId) || darfRegel('themenbereich', e.themenbereichId) || (e.typ === 'pendenz' && (darfRegel('person', e.zugewiesenAn) || (!!selbst && e.zugewiesenAn === selbst.id))) || (Array.isArray(rechte) && rechte.includes(e.typ))
+  const eintrag = (e) => bearbeiten.has(e.traktandumId) || darfRegel('themenbereich', e.themenbereichId) || (e.typ === 'pendenz' && ((e.zugewiesen || []).some((p) => darfRegel('person', p.id)) || istZugewiesen(e, selbst))) || (Array.isArray(rechte) && rechte.includes(e.typ))
   // Bearbeiten-Regeln auf Themenbereich oder Person können Einträge auch in sonst gesperrten Punkten öffnen
   const eintragsRegeln = z.regeln.some((r) => r.modus === 'bearbeiten' && r.art !== 'traktandum')
   return { bearbeiten, punkt: (k) => bearbeiten.has(k.id), eintrag, eintragsRegeln }

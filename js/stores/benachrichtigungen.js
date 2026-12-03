@@ -3,7 +3,7 @@ import { fristDatum, sitzungenStore } from './sitzungen.js'
 import { sync } from './sync.js'
 import { updateStand } from './updates.js'
 import { rolleIm, personIdIm, istLeitung, verwaltetSitzung } from '../utils/rechte.js'
-import { alleUnterpunkte, istBerechtigt } from '../utils/traktanden.js'
+import { alleUnterpunkte, istBerechtigt, istZugewiesen } from '../utils/traktanden.js'
 import { formatDatum } from '../utils/labels.js'
 
 // Benachrichtigungen werden aus den geladenen Daten abgeleitet (kein Serverzustand nötig);
@@ -133,7 +133,7 @@ export function benachrichtigungen() {
       }
       if (p && person) {
         for (const e of p.eintraege) {
-          if (e.typ !== 'pendenz' || e.zugewiesenAn !== personId || e.pendenzStatus === 'erfuellt') continue
+          if (e.typ !== 'pendenz' || !istZugewiesen(e, person) || e.pendenzStatus === 'erfuellt') continue
           melde(`pendenz:${e.id}`, `Neue Pendenz für dich: «${e.titel}»`, `/sitzung/${s.id}/protokoll`, g)
           const frist = fristDatum(e, s) // auch «bis zur nächsten Sitzung», sobald deren Termin feststeht
           if (!frist) continue

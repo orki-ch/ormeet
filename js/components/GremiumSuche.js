@@ -1,6 +1,6 @@
 import { gremienStore } from '../stores/gremien.js'
 import { fristText, sitzungenStore } from '../stores/sitzungen.js'
-import { ANTRAG_STATUS, PENDENZ_STATUS, TYP_BADGE, TYP_LABELS, formatDatum, stimmenText } from '../utils/labels.js'
+import { ANTRAG_STATUS, PENDENZ_STATUS, TYP_BADGE, TYP_LABELS, formatDatum, stimmenText, zugewiesenText } from '../utils/labels.js'
 
 // Suche über alles, was der aktuelle Zugang von diesem Gremium geladen hat: Sitzungen, Traktanden / Unterpunkte
 // (Vorprotokolle) und Einträge (Informationen, Anträge, Pendenzen) aus den Protokollen. Was der Zugang nicht sehen
@@ -66,7 +66,7 @@ export default {
           if (passt(z.titel, z.begruendung)) treffer.push({ id: z.id, sitzung, art: 'Zusatztraktandum', badge: 'gelb', titel: z.titel, text: z.begruendung, meta: datum, pfad: { path: '/sitzung/' + sitzung.id + '/protokoll', query: { zu: z.id } } })
         })
         protokoll?.eintraege.forEach((e) => {
-          if (!passt(e.titel, e.inhalt, e.notiz, e.zugewiesenAnName, TYP_LABELS[e.typ], this.status(e))) return
+          if (!passt(e.titel, e.inhalt, e.notiz, zugewiesenText(e), TYP_LABELS[e.typ], this.status(e))) return
           treffer.push({ id: e.id, sitzung, art: TYP_LABELS[e.typ], badge: TYP_BADGE[e.typ], titel: e.titel, text: e.inhalt, meta: this.status(e), pfad: { path: '/sitzung/' + sitzung.id + '/protokoll', query: { zu: e.id } } })
         })
       }
@@ -86,7 +86,7 @@ export default {
     },
     status(e) {
       if (e.typ === 'antrag') return ['Beschluss: ' + (ANTRAG_STATUS[e.antragStatus] || ''), stimmenText(e)].filter(Boolean).join(' · ')
-      if (e.typ === 'pendenz') return [PENDENZ_STATUS[e.pendenzStatus], e.zugewiesenAnName, fristText(e)].filter(Boolean).join(' · ')
+      if (e.typ === 'pendenz') return [PENDENZ_STATUS[e.pendenzStatus], zugewiesenText(e), fristText(e)].filter(Boolean).join(' · ')
       return ''
     },
   },

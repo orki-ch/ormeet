@@ -15,6 +15,9 @@ export function neuesTraktandum(daten) {
     pendenzId: null, // übertragene Pendenz (wird am Original nachgeführt)
     antragId: null, // vertagter Antrag (wird im neuen Protokoll als neuer Antrag entschieden)
     anhaenge: [], // Links und Dateien
+    pendenzStatus: 'offen', // nur bei Typ Pendenz: wird beim Start des Protokolls zur Pendenz
+    zugewiesen: [], // Personen, Rollen oder Gruppen (wie bearbeiter)
+    faelligBis: '',
     untertraktanden: [], // erben Bearbeitungsrechte und – ohne eigenen – den Themenbereich des Elements darüber
     ...daten,
   }
@@ -24,7 +27,7 @@ export function neuesTraktandum(daten) {
 export const MAX_TIEFE = 3
 
 export function neuesUntertraktandum(titel, daten = {}) {
-  return { id: crypto.randomUUID(), titel, notiz: '', typ: '', themenbereichId: '', verantwortliche: [], bearbeiter: [], istAutomatischUebernommen: false, pendenzId: null, antragId: null, anhaenge: [], untertraktanden: [], ...daten }
+  return { id: crypto.randomUUID(), titel, notiz: '', typ: '', themenbereichId: '', verantwortliche: [], bearbeiter: [], istAutomatischUebernommen: false, pendenzId: null, antragId: null, anhaenge: [], pendenzStatus: 'offen', zugewiesen: [], faelligBis: '', untertraktanden: [], ...daten }
 }
 
 // Wirksamer Themenbereich eines Punkts: sein eigener, sonst der des nächsten Elements darüber ('' = keiner)
@@ -134,6 +137,8 @@ export function kopiereTraktandum(traktandum, index) {
     antragId: null,
     verantwortliche: traktandum.verantwortliche.map((p) => ({ ...p })),
     bearbeiter: traktandum.bearbeiter.map((p) => ({ ...p })),
+    zugewiesen: (traktandum.zugewiesen || []).map((p) => ({ ...p })),
+    anhaenge: [],
     untertraktanden: traktandum.untertraktanden.map(kopiereUnterpunkt),
   }
 }
@@ -147,6 +152,8 @@ function kopiereUnterpunkt(u) {
     antragId: null,
     verantwortliche: u.verantwortliche.map((p) => ({ ...p })),
     bearbeiter: u.bearbeiter.map((p) => ({ ...p })),
+    zugewiesen: (u.zugewiesen || []).map((p) => ({ ...p })),
+    anhaenge: [],
     untertraktanden: (u.untertraktanden || []).map(kopiereUnterpunkt),
   }
 }
@@ -166,7 +173,12 @@ export const GRUPPEN = [
 export function istBerechtigt(eintrag, person) {
   if (!person) return false
   if (eintrag.verantwortliche.some((p) => p.id === person.id)) return true
-  return eintrag.bearbeiter.some(
+  return trifftPerson(eintrag.bearbeiter, person)
+}
+
+// Steht die Person in der Liste: direkt, über ihre Rolle (rolle:<id>) oder eine Gruppe (gruppe:…)?
+function trifftPerson(liste, person) {
+  return liste.some(
     ({ id }) =>
       id === person.id ||
       id === 'gruppe:alle' ||
@@ -174,4 +186,9 @@ export function istBerechtigt(eintrag, person) {
       (id === 'gruppe:stimmberechtigt' && person.hatStimmrecht === true) ||
       (id === 'gruppe:ohne_stimmrecht' && person.hatStimmrecht === false),
   )
+}
+
+// Ist die Pendenz dieser Person zugewiesen (direkt, über ihre Rolle oder eine Gruppe)?
+export function istZugewiesen(eintrag, person) {
+  return !!person && trifftPerson(eintrag.zugewiesen || [], person)
 }

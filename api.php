@@ -685,7 +685,7 @@ function pendenzenNachfuehren(array $alt, array $neu) {
   $neuById = indexById($neu['eintraege'] ?? []);
   foreach ($alt['eintraege'] as &$e) {
     if ($e['typ'] !== 'pendenz' || !isset($neuById[$e['id']])) continue;
-    foreach (['pendenzStatus', 'zugewiesenAn', 'zugewiesenAnName', 'faelligBis'] as $feld) {
+    foreach (['pendenzStatus', 'zugewiesen', 'faelligBis'] as $feld) {
       if (array_key_exists($feld, $neuById[$e['id']])) $e[$feld] = $neuById[$e['id']][$feld];
     }
   }
@@ -727,6 +727,17 @@ function istBerechtigt(array $eintrag, array $person) {
     if ($id === 'gruppe:ohne_stimmrecht' && $stimmrecht === false) return true;
   }
   return false;
+}
+
+// Zuweisung einer Pendenz als Liste [{id, name}] (Personen, rolle:<id>, gruppe:…); ältere Einträge hatten nur eine Person
+function zugewiesenListe(array $e) {
+  if (isset($e['zugewiesen'])) return $e['zugewiesen'];
+  return !empty($e['zugewiesenAn']) ? [['id' => $e['zugewiesenAn'], 'name' => $e['zugewiesenAnName'] ?? '']] : [];
+}
+
+// Ist die Pendenz dieser Person zugewiesen: direkt, über ihre Rolle oder eine Gruppe
+function istZugewiesen(array $e, array $person) {
+  return istBerechtigt(['bearbeiter' => zugewiesenListe($e)], $person);
 }
 
 // Aufgaben Sitzungsleitung / Protokollführung: in der Sitzung eingetragen (auch als Vertretung) oder im Gremium zentral
@@ -887,8 +898,9 @@ function zuschnittSicht(array $bundle, array $vp, $protokoll, array $zuschnitt, 
 
   $pendenzVon = function ($modus, array $e) use ($regeln, $zuschnitt, $selbst) {
     if (($e['typ'] ?? '') !== 'pendenz') return false;
-    if (!empty($zuschnitt['eigene']) && $selbst && ($e['zugewiesenAn'] ?? null) === $selbst['id']) return true; // eigene Pendenzen
-    foreach ($regeln as $r) if ($r['art'] === 'person' && ($modus === 'lesen' || $r['modus'] === 'bearbeiten') && ($e['zugewiesenAn'] ?? null) === $r['id']) return true;
+    if (!empty($zuschnitt['eigene']) && $selbst && istZugewiesen($e, $selbst)) return true; // eigene Pendenzen
+    $ids = array_column(zugewiesenListe($e), 'id');
+    foreach ($regeln as $r) if ($r['art'] === 'person' && ($modus === 'lesen' || $r['modus'] === 'bearbeiten') && in_array($r['id'], $ids, true)) return true;
     return false;
   };
   $tbEintrag = function ($modus, array $e) use ($regeln) {
@@ -1223,7 +1235,7 @@ function protokollMerge(array $alt, array $neu, array $person, array $bundle) {
     $altIds[$e['id']] = true;
     if (!$darf($e)) {
       // Eigene Pendenz: nur der Status darf geändert werden
-      if ($e['typ'] === 'pendenz' && ($e['zugewiesenAn'] ?? null) === $personId && isset($neuById[$e['id']]['pendenzStatus'])) {
+      if ($e['typ'] === 'pendenz' && istZugewiesen($e, $person) && isset($neuById[$e['id']]['pendenzStatus'])) {
         $e['pendenzStatus'] = $neuById[$e['id']]['pendenzStatus'];
       }
       $eintraege[] = $e;
@@ -2262,7 +2274,7 @@ function kontoMitteilungen(array $bundle, array $g) {
     }
     if ($p && $person) {
       foreach ($p['eintraege'] as $e) {
-        if ($e['typ'] !== 'pendenz' || ($e['zugewiesenAn'] ?? null) !== $personId || ($e['pendenzStatus'] ?? '') === 'erfuellt') continue;
+        if ($e['typ'] !== 'pendenz' || !istZugewiesen($e, $person) || ($e['pendenzStatus'] ?? '') === 'erfuellt') continue;
         $melde("pendenz:{$e['id']}", "Neue Pendenz für dich: «{$e['titel']}»", "$basis/protokoll");
         $frist = fristDatum($bundle, $e, $s['id']);
         if ($frist === '') continue;
@@ -2745,7 +2757,7 @@ function icalEreignisse(array $bundle, $personId, callable $link, $nurSitzungId 
     if ($nurSitzungId !== null && $p['sitzungId'] !== $nurSitzungId) continue;
     foreach ($p['eintraege'] as $e) {
       $frist = fristDatum($bundle, $e, $p['sitzungId']);
-      if ($e['typ'] !== 'pendenz' || ($e['zugewiesenAn'] ?? null) !== $personId || $e['pendenzStatus'] === 'erfuellt' || $frist === '') continue;
+      if ($e['typ'] !== 'pendenz' || !istZugewiesen($e, personDaten($bundle, $personId)) || $e['pendenzStatus'] === 'erfuellt' || $frist === '') continue;
       $events .= icalEvent('pendenz-' . $e['id'], $frist, null, null, 'Pendenz: ' . $e['titel'],
         ($e['inhalt'] ? $e['inhalt'] . "\n" : '') . "Protokoll: " . $link('/sitzung/' . $p['sitzungId'] . '/protokoll'), '', 'CONFIRMED');
     }

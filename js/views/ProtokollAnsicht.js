@@ -2,7 +2,7 @@ import { gremienStore } from '../stores/gremien.js'
 import { fristText, sitzungenStore } from '../stores/sitzungen.js'
 import { abgleichen, sync } from '../stores/sync.js'
 import { allePunkte, istEintragPunkt, kindTyp, personenText } from '../utils/traktanden.js'
-import { ANTRAG_STATUS, PENDENZ_STATUS, PUNKT_TYP, TYP_BADGE, TYP_LABELS, formatDatum, formatDauer, stimmenText } from '../utils/labels.js'
+import { ANTRAG_STATUS, PENDENZ_STATUS, PUNKT_TYP, TYP_BADGE, TYP_LABELS, formatDatum, formatDauer, stimmenText, zugewiesenText } from '../utils/labels.js'
 import Anhaenge from '../components/Anhaenge.js'
 import SitzungKopfdaten from '../components/SitzungKopfdaten.js'
 import Unterpunkte from '../components/Unterpunkte.js'
@@ -53,7 +53,7 @@ export default {
             <div v-if="uebertragene[t.pendenzId]" class="pendenz-uebertragen">
               <span class="badge gelb" style="margin-right: 0.25rem">Übertragene Pendenz</span>
               <strong>{{ uebertragene[t.pendenzId].titel }}</strong>
-              <span class="muted">· {{ PENDENZ_STATUS[uebertragene[t.pendenzId].pendenzStatus] }} · {{ uebertragene[t.pendenzId].zugewiesenAnName || '–' }}</span>
+              <span class="muted">· {{ PENDENZ_STATUS[uebertragene[t.pendenzId].pendenzStatus] }} · {{ zugewiesenText(uebertragene[t.pendenzId]) || '–' }}</span>
             </div>
             <div v-for="e in eintraegeVon(t.id)" :key="e.id" class="eintrag" :class="t.typ ? '' : 'typ-' + e.typ">
               <div class="eintrag-zeile">
@@ -70,7 +70,7 @@ export default {
                 <div v-if="uebertragene[u.pendenzId]" class="pendenz-uebertragen mt-1">
                   <span class="badge gelb" style="margin-right: 0.25rem">Übertragene Pendenz</span>
                   <strong>{{ uebertragene[u.pendenzId].titel }}</strong>
-                  <span class="muted">· {{ PENDENZ_STATUS[uebertragene[u.pendenzId].pendenzStatus] }} · {{ uebertragene[u.pendenzId].zugewiesenAnName || '–' }}</span>
+                  <span class="muted">· {{ PENDENZ_STATUS[uebertragene[u.pendenzId].pendenzStatus] }} · {{ zugewiesenText(uebertragene[u.pendenzId]) || '–' }}</span>
                 </div>
                 <div v-for="e in eintraegeVon(u.id)" :key="e.id" class="eintrag" :class="typ ? '' : 'typ-' + e.typ">
                   <div class="eintrag-zeile">
@@ -137,6 +137,7 @@ export default {
     clearInterval(this.timer)
   },
   methods: {
+    zugewiesenText,
     formatDatum,
     personenText,
     istEintragPunkt,
@@ -158,7 +159,7 @@ export default {
     },
     meta(e) {
       if (e.typ === 'antrag') return [ANTRAG_STATUS[e.antragStatus], stimmenText(e)].filter(Boolean).join(' · ')
-      if (e.typ === 'pendenz') return [PENDENZ_STATUS[e.pendenzStatus], e.zugewiesenAnName, fristText(e)].filter(Boolean).join(' · ')
+      if (e.typ === 'pendenz') return [PENDENZ_STATUS[e.pendenzStatus], zugewiesenText(e), fristText(e)].filter(Boolean).join(' · ')
       return ''
     },
   },

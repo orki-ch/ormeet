@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 1.5.19
+- Pendenzen im Vorprotokoll: Status, Zuweisung und Frist lassen sich schon dort eintragen, auch bei übernommenen Pendenzen.
+- Pendenzen können mehreren Personen, Rollen oder Gruppen zugewiesen werden.
+
 ## 1.5.18
 - Pendenzen lassen sich im Vorprotokoll wie Anträge erfassen: Der Punkt ist selbst die Pendenz, oder jeder Unterpunkt ist eine Pendenz. Im Protokoll werden Status, Person und Frist nachgeführt.
 

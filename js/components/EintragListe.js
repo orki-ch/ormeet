@@ -1,9 +1,10 @@
 import { gremienStore } from '../stores/gremien.js'
 import { bearbeitenMixin } from '../utils/bearbeiten.js'
-import { ANTRAG_STATUS, EINTRAG_TYP_WAHL, PENDENZ_STATUS, TYP_BADGE, TYP_LABELS, formatDatum, stimmenText } from '../utils/labels.js'
+import { istZugewiesen } from '../utils/traktanden.js'
+import { ANTRAG_STATUS, EINTRAG_TYP_WAHL, PENDENZ_STATUS, TYP_BADGE, TYP_LABELS, formatDatum, stimmenText, zugewiesenText } from '../utils/labels.js'
 import Anhaenge from './Anhaenge.js'
 import ThemenbereichSelect from './ThemenbereichSelect.js'
-import PersonInput from './PersonInput.js'
+import PersonenInput from './PersonenInput.js'
 import FristFeld from './FristFeld.js'
 import { fristText } from '../stores/sitzungen.js'
 import MenuDropdown from './MenuDropdown.js'
@@ -15,7 +16,7 @@ import MenuDropdown from './MenuDropdown.js'
 // Ausnahme Kurzsitzung (antraegeFrei): Anträge werden direkt hier erfasst, formuliert und entschieden.
 export default {
   name: 'EintragListe',
-  components: { Anhaenge, FristFeld, MenuDropdown, PersonInput, ThemenbereichSelect },
+  components: { Anhaenge, FristFeld, MenuDropdown, PersonenInput, ThemenbereichSelect },
   mixins: [bearbeitenMixin],
   inject: { aenderung: { default: null } }, // Protokoll nach Abschluss: Klick auf einen Eintrag beantragt eine Änderung
   props: {
@@ -25,7 +26,7 @@ export default {
     gremium: { type: Object, required: true },
     personen: { type: Array, required: true },
     nurLesen: { type: Boolean, default: false },
-    personId: { type: String, default: null }, // eigene Pendenzen bleiben im Status änderbar
+    person: { type: Object, default: null }, // eigene Pendenzen (auch über die Rolle zugewiesen) bleiben im Status änderbar
     typ: { type: String, default: '' }, // vom Traktandum vorgegebener Typ: alle Einträge sind dann von diesem Typ (antrag: nur abstimmen)
     antraegeFrei: { type: Boolean, default: false }, // Kurzsitzung: Anträge entstehen direkt hier (kein Vorprotokoll)
     erlaubteTypen: { type: Array, default: null }, // Einzelrechte: nur Einträge dieser Typen bearbeiten / hinzufügen
@@ -91,7 +92,7 @@ export default {
             <select v-model="e.pendenzStatus" class="btn-pille" title="Status">
               <option v-for="(label, wert) in PENDENZ_STATUS" :key="wert" :value="wert">{{ label }}</option>
             </select>
-            <PersonInput v-model="e.zugewiesenAnName" v-model:person-id="e.zugewiesenAn" :personen="personen" class="w-md klein" placeholder="Zugewiesen an" />
+            <PersonenInput v-model="e.zugewiesen" :personen="zuweisAuswahl" class="w-lg klein" placeholder="Zugewiesen an – Personen, Rollen oder Gruppen" />
             <FristFeld v-model="e.faelligBis" />
           </template>
           <button class="btn ml-auto" @click="schliessen">Fertig</button>
@@ -120,6 +121,9 @@ export default {
       return this.erlaubteTypen ? Object.fromEntries(Object.entries(wahl).filter(([typ]) => this.erlaubteTypen.includes(typ))) : wahl
     },
     // Antrag bzw. Pendenz aus dem Vorprotokoll: es gibt genau diesen Eintrag (ältere Pendenz-Punkte ohne ihn nehmen weiter neue auf)
+    zuweisAuswahl() {
+      return gremienStore.zuweisAuswahl(this.gremium.id, this.personen)
+    },
     ohneHinzufuegen() {
       return ['antrag', 'antraege'].includes(this.typ) || (this.typ === 'pendenz' && this.eigene.some((e) => e.ausVorprotokoll))
     },
@@ -139,7 +143,7 @@ export default {
       return !this.nurLesen && (!this.erlaubteTypen || this.erlaubteTypen.includes(e.typ))
     },
     eigenePendenz(e) {
-      return e.typ === 'pendenz' && this.personId && e.zugewiesenAn === this.personId
+      return e.typ === 'pendenz' && istZugewiesen(e, this.person)
     },
     // Stimmen gibt es nur bei einem Entscheid
     mitStimmen(e) {
@@ -148,7 +152,7 @@ export default {
     meta(e) {
       if (e.typ === 'antrag') return [ANTRAG_STATUS[e.antragStatus], stimmenText(e)].filter(Boolean).join(' · ')
       if (e.typ === 'pendenz') {
-        return [PENDENZ_STATUS[e.pendenzStatus], e.zugewiesenAnName, fristText(e)].filter(Boolean).join(' · ')
+        return [PENDENZ_STATUS[e.pendenzStatus], zugewiesenText(e), fristText(e)].filter(Boolean).join(' · ')
       }
       return ''
     },
@@ -188,7 +192,7 @@ export default {
         eintrag.notiz ??= ''
       }
       if (eintrag.typ === 'pendenz' && !eintrag.pendenzStatus) {
-        Object.assign(eintrag, { pendenzStatus: 'offen', zugewiesenAn: null, zugewiesenAnName: '', faelligBis: '' })
+        Object.assign(eintrag, { pendenzStatus: 'offen', zugewiesen: [], faelligBis: '' })
       }
     },
     themenbereichErstellen(eintrag) {

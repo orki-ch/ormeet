@@ -11,7 +11,7 @@ import SitzungDialog from '../components/SitzungDialog.js'
 import KurzsitzungenListe from '../components/KurzsitzungenListe.js'
 import SsoButtons from '../components/SsoButtons.js'
 import ThemenbereichLinks from '../components/ThemenbereichLinks.js'
-import { istIrgendwoBerechtigt } from '../utils/traktanden.js'
+import { istIrgendwoBerechtigt, istZugewiesen } from '../utils/traktanden.js'
 import { PENDENZ_STATUS, PENDENZ_STATUS_KLASSE, SITZUNG_STATUS, SITZUNG_STATUS_KLASSE, formatDatum, sitzungStatus } from '../utils/labels.js'
 import { bestaetigen } from '../utils/dialog.js'
 import InfoKnopf from '../components/InfoKnopf.js'
@@ -202,7 +202,7 @@ export default {
     pendenzen() {
       return sitzungenStore
         .eintraegeVonGremium(this.gremium.id)
-        .filter(({ eintrag }) => eintrag.typ === 'pendenz' && eintrag.zugewiesenAn === this.person.id)
+        .filter(({ eintrag }) => eintrag.typ === 'pendenz' && istZugewiesen(eintrag, this.person))
         .sort((a, b) => (a.eintrag.pendenzStatus === 'erfuellt') - (b.eintrag.pendenzStatus === 'erfuellt') || (b.sitzung.datum || '').localeCompare(a.sitzung.datum || ''))
     },
   },
