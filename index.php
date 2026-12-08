@@ -38,6 +38,7 @@ header('Content-Type: text/html; charset=utf-8');
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="ormeet-version" content="<?= htmlspecialchars($version) ?>" />
     <title>Ormeet – Sitzungsprotokolle</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=<?= $v ?>" />
 
     <meta name="ormeet-kontakt" content="<?= htmlspecialchars($kontakt) ?>" />
     <link rel="stylesheet" href="lib/jquery-confirm.min.css?v=<?= $v ?>">

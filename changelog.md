@@ -1,5 +1,10 @@
 # Änderungsverlauf
 
+## 1.5.20
+- Ormeet läuft unter PHP 8.4 und 8.5 ohne Warnmeldungen. Auf Servern, die PHP-Warnungen anzeigen, lädt Ormeet wieder normal.
+- «Meine Gremien» zeigt bei jedem Gremium deine Rolle (zum Beispiel Präsidium) statt immer «Mitglied».
+- Ormeet hat ein eigenes Symbol im Browser-Tab.
+
 ## 1.5.19
 - Pendenzen im Vorprotokoll: Status, Zuweisung und Frist lassen sich schon dort eintragen, auch bei übernommenen Pendenzen.
 - Pendenzen können mehreren Personen, Rollen oder Gruppen zugewiesen werden.

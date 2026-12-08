@@ -35,7 +35,7 @@ export default {
         <router-link v-for="g in gremien" :key="g.id" :to="ziel(g)" class="card karte-link">
           <h2>{{ g.name }}</h2>
           <p class="muted small mt-1">{{ g.beschreibung }}</p>
-          <p class="leise small mt-2">{{ g.mitglieder.length }} Mitglieder · {{ anzahlSitzungen(g.id) }} Sitzungen<span v-if="konto"> · {{ eintrag(g.id)?.rolle === 'eigentuemer' ? 'verwalten' : 'Mitglied' }}</span></p>
+          <p class="leise small mt-2">{{ g.mitglieder.length }} Mitglieder · {{ anzahlSitzungen(g.id) }} Sitzungen<span v-if="konto"> · {{ rolleText(g) }}</span></p>
         </router-link>
       </div>
 
@@ -103,6 +103,13 @@ export default {
     },
     eintrag(gremiumId) {
       return this.konto?.gremien.find((g) => g.gremiumId === gremiumId)
+    },
+    // Was das Konto im Gremium ist: «verwalten» als Eigentümer, sonst der Name seiner Rolle (z. B. Präsidium)
+    rolleText(gremium) {
+      const eintrag = this.eintrag(gremium.id)
+      if (eintrag?.rolle === 'eigentuemer') return 'verwalten'
+      const mitglied = gremium.mitglieder.find((m) => m.id === eintrag?.personId)
+      return gremienStore.rolleName(gremium.id, mitglied?.rolleId) || 'Mitglied'
     },
     ziel(gremium) {
       return '/gremium/' + gremium.id // eine Gremium-Seite für alle: Übersicht (wer Mitglied ist) und Reiter je nach Rechten

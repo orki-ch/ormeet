@@ -3021,7 +3021,7 @@ if ($aktion === 'speichern') {
 
 // --- Updates (nur Superadmin) -----------------------------------
 // HTTP-Abruf (GET, oder POST mit Formulardaten); zuerst über Streams, ersatzweise über curl
-function holen($url, array $post = null, array $header = []) {
+function holen($url, ?array $post = null, array $header = []) {
   $http = ['timeout' => 20, 'user_agent' => 'Ormeet', 'follow_location' => 1, 'ignore_errors' => true];
   if ($post !== null) {
     $http += ['method' => 'POST', 'content' => http_build_query($post)];
@@ -3034,7 +3034,6 @@ function holen($url, array $post = null, array $header = []) {
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_FOLLOWLOCATION => true, CURLOPT_USERAGENT => 'Ormeet', CURLOPT_HTTPHEADER => $header]);
     if ($post !== null) curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query($post)]);
     $inhalt = curl_exec($ch);
-    curl_close($ch);
   }
   return $inhalt === false ? null : $inhalt;
 }
