@@ -1,5 +1,8 @@
 # Änderungsverlauf
 
+## 1.5.21
+- Das Symbol im Browser-Tab ist jetzt das «o» mit dem Haken aus dem Ormeet-Logo.
+
 ## 1.5.20
 - Ormeet läuft unter PHP 8.4 und 8.5 ohne Warnmeldungen. Auf Servern, die PHP-Warnungen anzeigen, lädt Ormeet wieder normal.
 - «Meine Gremien» zeigt bei jedem Gremium deine Rolle (zum Beispiel Präsidium) statt immer «Mitglied».
