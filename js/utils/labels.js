@@ -1,7 +1,5 @@
 // Typen der Einträge im Protokoll
 export const TYP_LABELS = { information: 'Information', antrag: 'Antrag', pendenz: 'Pendenz' }
-// Typen, die man im Protokoll bei einem Eintrag noch wählen kann: Anträge entstehen nur im Vorprotokoll
-export const EINTRAG_TYP_WAHL = { information: 'Information', pendenz: 'Pendenz' }
 // Typen eines Traktandums / Unterpunkts: antrag = der Punkt ist selbst der Antrag, antraege = jeder Unterpunkt ist ein Antrag
 export const PUNKT_TYP = { information: 'Information', antrag: 'Antrag', antraege: 'Anträge', pendenz: 'Pendenz', pendenzen: 'Pendenzen' }
 

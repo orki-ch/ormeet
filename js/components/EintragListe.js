@@ -1,7 +1,7 @@
 import { gremienStore } from '../stores/gremien.js'
 import { bearbeitenMixin } from '../utils/bearbeiten.js'
 import { istZugewiesen } from '../utils/traktanden.js'
-import { ANTRAG_STATUS, EINTRAG_TYP_WAHL, PENDENZ_STATUS, TYP_BADGE, TYP_LABELS, formatDatum, stimmenText, zugewiesenText } from '../utils/labels.js'
+import { ANTRAG_STATUS, PENDENZ_STATUS, TYP_BADGE, TYP_LABELS, formatDatum, stimmenText, zugewiesenText } from '../utils/labels.js'
 import Anhaenge from './Anhaenge.js'
 import ThemenbereichSelect from './ThemenbereichSelect.js'
 import PersonenInput from './PersonenInput.js'
@@ -12,9 +12,8 @@ import { gleichzeitig } from '../stores/sync.js'
 
 // Einträge (Information / Antrag / Pendenz) eines Traktandums oder Unterpunkts.
 // Klick öffnet die Bearbeitung im selben Layout; Typ-Badge und Farbe nur, wenn der Typ nicht von oben vorgegeben ist.
-// Anträge werden im Vorprotokoll formuliert und beim Start des Protokolls übernommen: hier gibt es für sie nur noch
-// Beschluss und Stimmen – kein Hinzufügen, kein Umformulieren, kein Löschen.
-// Ausnahme Kurzsitzung (antraegeFrei): Anträge werden direkt hier erfasst, formuliert und entschieden.
+// Anträge und Pendenzen aus dem Vorprotokoll werden beim Start des Protokolls übernommen; während der Sitzung lassen
+// sie sich weiter bearbeiten, und neue Anträge und Pendenzen kommen direkt hier dazu.
 export default {
   name: 'EintragListe',
   components: { Anhaenge, FristFeld, MenuDropdown, PersonenInput, ThemenbereichSelect },
@@ -29,7 +28,6 @@ export default {
     nurLesen: { type: Boolean, default: false },
     person: { type: Object, default: null }, // eigene Pendenzen (auch über die Rolle zugewiesen) bleiben im Status änderbar
     typ: { type: String, default: '' }, // vom Traktandum vorgegebener Typ: alle Einträge sind dann von diesem Typ (antrag: nur abstimmen)
-    antraegeFrei: { type: Boolean, default: false }, // Kurzsitzung: Anträge entstehen direkt hier (kein Vorprotokoll)
     erlaubteTypen: { type: Array, default: null }, // Einzelrechte: nur Einträge dieser Typen bearbeiten / hinzufügen
     darfEintrag: { type: Function, default: null }, // Regeln (individuelle Rechte): darf dieser Eintrag bearbeitet werden
   },
@@ -39,12 +37,7 @@ export default {
       <div v-for="e in eigene" :id="e.id" :key="e.id" class="eintrag" :class="[typ ? '' : 'typ-' + e.typ, { editing: aktiv === e.id, klickbar: aktiv !== e.id && bearbeitbar(e) }]" @click.capture="aktiv !== e.id && bearbeitbar(e) && oeffnen(e)" @click="nurLesen && aenderung?.aktiv() && aenderung.oeffnen(e.id, e.titel || TYP_LABELS[e.typ], $event)">
         <p v-if="gleichzeitig[e.id]" class="gleichzeitig-info">Gleichzeitig gespeichert – deine Änderung gilt.</p>
         <div class="eintrag-zeile">
-          <template v-if="aktiv === e.id && istFest(e)">
-            <span v-if="!typ" class="badge" :class="TYP_BADGE[e.typ]">{{ TYP_LABELS[e.typ] }}</span>
-            <span class="titel grow">{{ e.titel }}</span>
-            <span v-if="aenderung?.anzahl(e.id)" class="aenderung-marke" title="Offene Änderungsanträge zu diesem Eintrag">✎ {{ aenderung.anzahl(e.id) }}</span>
-          </template>
-          <template v-else-if="aktiv === e.id">
+          <template v-if="aktiv === e.id">
             <select v-if="!typ" v-model="e.typ" class="btn-pille" title="Typ" @change="typGeaendert(e)">
               <option v-for="(label, wert) in typWahl" :key="wert" :value="wert">{{ label }}</option>
             </select>
@@ -76,9 +69,9 @@ export default {
           <input v-model.trim="neuerThemenbereich.name" class="input grow" placeholder="Name des neuen Themenbereichs" required />
           <button class="btn btn-primary">Anlegen</button>
         </form>
-        <textarea v-if="aktiv === e.id && !istFest(e)" v-model.trim="e.inhalt" v-wachsen class="nahtlos notiz" rows="1" :placeholder="e.typ === 'antrag' ? 'Antragstext …' : 'Inhalt / Beschreibung …'"></textarea>
+        <textarea v-if="aktiv === e.id" v-model.trim="e.inhalt" v-wachsen class="nahtlos notiz" rows="1" :placeholder="e.typ === 'antrag' ? 'Antragstext …' : 'Inhalt / Beschreibung …'"></textarea>
         <p v-else-if="e.inhalt" class="notiz pre">{{ e.inhalt }}</p>
-        <!-- Antrag: Antragstext bleibt wie im Vorprotokoll, Beratung und Beschluss lassen sich hier notieren -->
+        <!-- Antrag: Beratung und Beschluss lassen sich zusätzlich zum Antragstext notieren -->
         <textarea v-if="aktiv === e.id && e.typ === 'antrag'" v-model.trim="e.notiz" v-wachsen class="nahtlos notiz" rows="1" placeholder="Notiz zu Beratung und Beschluss …"></textarea>
         <p v-else-if="e.typ === 'antrag' && e.notiz" class="notiz pre"><span class="leise">Notiz:</span> {{ e.notiz }}</p>
         <Anhaenge v-if="e.anhaenge" :liste="e.anhaenge" :gremium-id="gremium.id" :darf="aktiv === e.id" />
@@ -104,7 +97,7 @@ export default {
         </div>
       </div>
 
-      <button v-if="!nurLesen && !ohneHinzufuegen && neuerTyp" class="btn btn-ghost" @click="hinzufuegen">+ {{ typ || (erlaubteTypen && Object.keys(typWahl).length === 1) ? TYP_LABELS[neuerTyp] : 'Eintrag' }}</button>
+      <button v-if="!nurLesen && neuerTyp" class="btn btn-ghost" @click="hinzufuegen">+ {{ typ || (erlaubteTypen && Object.keys(typWahl).length === 1) ? TYP_LABELS[neuerTyp] : 'Eintrag' }}</button>
     </div>
   `,
   data() {
@@ -124,27 +117,18 @@ export default {
       return this.eintraege.filter((e) => e.traktandumId === this.traktandumId)
     },
     typWahl() {
-      const wahl = this.antraegeFrei ? TYP_LABELS : EINTRAG_TYP_WAHL
-      return this.erlaubteTypen ? Object.fromEntries(Object.entries(wahl).filter(([typ]) => this.erlaubteTypen.includes(typ))) : wahl
+      return this.erlaubteTypen ? Object.fromEntries(Object.entries(TYP_LABELS).filter(([typ]) => this.erlaubteTypen.includes(typ))) : TYP_LABELS
     },
-    // Antrag bzw. Pendenz aus dem Vorprotokoll: es gibt genau diesen Eintrag (ältere Pendenz-Punkte ohne ihn nehmen weiter neue auf)
     zuweisAuswahl() {
       return gremienStore.zuweisAuswahl(this.gremium.id, this.personen)
-    },
-    ohneHinzufuegen() {
-      return ['antrag', 'antraege'].includes(this.typ) || (this.typ === 'pendenz' && this.eigene.some((e) => e.ausVorprotokoll))
     },
     // Typ eines neuen Eintrags: vorgegebener Typ oder der erste erlaubte (null: nichts hinzufügen)
     neuerTyp() {
       if (this.typ) return !this.erlaubteTypen || this.erlaubteTypen.includes(this.typ) ? this.typ : null
-      return Object.keys(this.typWahl).find((typ) => typ !== 'antrag' || this.antraegeFrei) || null
+      return Object.keys(this.typWahl)[0] || null
     },
   },
   methods: {
-    // Titel und Inhalt stammen aus dem Vorprotokoll und bleiben hier unverändert (ausser in der Kurzsitzung)
-    istFest(e) {
-      return !this.antraegeFrei && (e.typ === 'antrag' || !!e.ausVorprotokoll)
-    },
     bearbeitbar(e) {
       if (this.darfEintrag) return this.darfEintrag(e) || (!this.nurLesen && !this.erlaubteTypen)
       return !this.nurLesen && (!this.erlaubteTypen || this.erlaubteTypen.includes(e.typ))

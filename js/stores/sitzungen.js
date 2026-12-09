@@ -1,7 +1,7 @@
 import { gremienStore } from './gremien.js'
 import { neuerKey } from '../utils/keys.js'
 import { formatDatum, stimmenZahlen } from '../utils/labels.js'
-import { allePunkte, istEintragPunkt, punktEntfernen, kopiereTraktandum, neuesTraktandum, neuesUntertraktandum, punkteMitElternTyp, punktMitPfad, titelPfad, unterPunktEinfuegen, wirksamerThemenbereich } from '../utils/traktanden.js'
+import { allePunkte, istEintragPunkt, istLeererEintrag, istLeererEintragPunkt, punktEntfernen, kopiereTraktandum, neuesTraktandum, neuesUntertraktandum, punkteMitElternTyp, punktMitPfad, titelPfad, unterPunktEinfuegen, wirksamerThemenbereich } from '../utils/traktanden.js'
 
 const state = Vue.reactive({ sitzungen: [], vorprotokolle: [], protokolle: [] })
 
@@ -417,10 +417,11 @@ export const sitzungenStore = {
   // Im Vorprotokoll erfasste Anträge und Pendenzen (Traktandum / Unterpunkt vom Typ Antrag bzw. Pendenz ohne Unterpunkte)
   // werden beim Start des Protokolls zu offenen Einträgen – Titel und Notiz sind der Antrag bzw. die Pendenz (Status,
   // Zuweisung und Frist der Pendenz stehen schon im Vorprotokoll). Vertagte Anträge: siehe ergaenzeAntraege.
+  // Punkte ohne Inhalt (nur Titel) werden kein Eintrag: im Protokoll steht dort «+ Antrag» bzw. «+ Pendenz».
   uebernimmEintraege(protokoll, vorprotokoll) {
     vorprotokoll.traktanden.forEach((t) =>
       punkteMitElternTyp(t)
-        .filter(({ punkt, elternTyp }) => !punkt.antragId && !punkt.pendenzId && !punkt.genehmigungVon && istEintragPunkt(punkt, elternTyp))
+        .filter(({ punkt, elternTyp }) => !punkt.antragId && !punkt.pendenzId && !punkt.genehmigungVon && istEintragPunkt(punkt, elternTyp) && !istLeererEintragPunkt(punkt))
         .forEach(({ punkt, elternTyp }) => {
           const typ = elternTyp || punkt.typ
           const gemeinsam = { id: crypto.randomUUID(), traktandumId: punkt.id, themenbereichId: wirksamerThemenbereich(t, punkt.id), typ, titel: punkt.titel, inhalt: punkt.notiz, anhaenge: [] }
@@ -437,6 +438,22 @@ export const sitzungenStore = {
           }
         }),
     )
+  },
+
+  /* Protokolle bis 1.5.28: unberührte, leere Einträge aus leeren Antrags- und Pendenz-Punkten entfernen (sie zeigten nur
+     «Offen»); im Protokoll steht dort jetzt «+ Antrag» bzw. «+ Pendenz». Gibt zurück, ob etwas entfernt wurde. */
+  entferneLeereEintraege(protokoll) {
+    const vorprotokoll = sitzungenStore.vorprotokollVonSitzung(protokoll.sitzungId)
+    if (!vorprotokoll) return false
+    const punkte = new Map()
+    vorprotokoll.traktanden.forEach((t) =>
+      punkteMitElternTyp(t).forEach(({ punkt, elternTyp }) => {
+        if (istEintragPunkt(punkt, elternTyp) && !punkt.antragId && !punkt.pendenzId && istLeererEintragPunkt(punkt)) punkte.set(punkt.id, punkt)
+      }),
+    )
+    const vorher = protokoll.eintraege.length
+    protokoll.eintraege = protokoll.eintraege.filter((e) => !(punkte.has(e.traktandumId) && e.titel === punkte.get(e.traktandumId).titel && istLeererEintrag(e)))
+    return protokoll.eintraege.length !== vorher
   },
 
   // Für jeden vertagten Antrag im Vorprotokoll einen neuen, offenen Antrag im Protokoll anlegen (idempotent)

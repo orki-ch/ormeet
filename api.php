@@ -899,8 +899,8 @@ function vorprotokollEinzelrechte(array $alt, array $neu, array $rechte, $kennun
   return $alt;
 }
 
-// Einzelrechte aufs Protokoll: Einträge der freigegebenen Typen (information / pendenz / antrag) übernehmen;
-// Anträge entstehen im Vorprotokoll – hier nur Beschluss und Stimmen, kein Hinzufügen oder Löschen
+// Einzelrechte aufs Protokoll: Einträge der freigegebenen Typen (information / pendenz / antrag) übernehmen –
+// bearbeiten, hinzufügen und löschen, auch Anträge (seit 1.5.29 auch während der Sitzung)
 function protokollEinzelrechte(array $alt, array $neu, array $rechte) {
   $darf = fn($e) => in_array($e['typ'] ?? '', $rechte, true);
   $neuById = indexById($neu['eintraege'] ?? []);
@@ -911,9 +911,8 @@ function protokollEinzelrechte(array $alt, array $neu, array $rechte) {
     $n = $neuById[$e['id']] ?? null;
     if (!$darf($e)) $eintraege[] = $e;
     elseif ($n && $darf($n)) $eintraege[] = $n;
-    elseif ($e['typ'] === 'antrag') $eintraege[] = $e;
   }
-  foreach ($neu['eintraege'] ?? [] as $e) if (!isset($altIds[$e['id']]) && $darf($e) && $e['typ'] !== 'antrag') $eintraege[] = $e;
+  foreach ($neu['eintraege'] ?? [] as $e) if (!isset($altIds[$e['id']]) && $darf($e)) $eintraege[] = $e;
   $alt['eintraege'] = $eintraege;
   return $alt;
 }
@@ -1047,7 +1046,7 @@ function zuschnittVorprotokoll(array $alt, array $neu, array $sicht, array $rech
   return $alt;
 }
 
-// Protokoll: nur bearbeitbare Einträge übernehmen (Anträge: nur Beschluss und Stimmen, nicht neu), Dauer bearbeitbarer Punkte
+// Protokoll: nur bearbeitbare Einträge übernehmen (auch neue Anträge und Pendenzen), Dauer bearbeitbarer Punkte
 function zuschnittProtokoll(array $alt, array $neu, array $sicht) {
   $darf = $sicht['eintragBearbeiten'];
   $neuById = indexById($neu['eintraege'] ?? []);
@@ -1058,9 +1057,8 @@ function zuschnittProtokoll(array $alt, array $neu, array $sicht) {
     $n = $neuById[$e['id']] ?? null;
     if (!$darf($e)) $eintraege[] = $e;
     elseif ($n && $darf($n)) $eintraege[] = $n;
-    elseif ($e['typ'] === 'antrag') $eintraege[] = $e;
   }
-  foreach ($neu['eintraege'] ?? [] as $e) if (!isset($altIds[$e['id']]) && $darf($e) && $e['typ'] !== 'antrag') $eintraege[] = $e;
+  foreach ($neu['eintraege'] ?? [] as $e) if (!isset($altIds[$e['id']]) && $darf($e)) $eintraege[] = $e;
   $alt['eintraege'] = $eintraege;
   $alt['zusatztraktanden'] = zuschnittMergeListe($alt['zusatztraktanden'] ?? [], $neu['zusatztraktanden'] ?? [], $sicht, false, '');
   $dauern = is_array($alt['dauern'] ?? null) ? $alt['dauern'] : [];

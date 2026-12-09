@@ -157,8 +157,8 @@ export default {
               an der Sitzung vom {{ formatDatum(uebertrageneAntraege[t.antragId].sitzung.datum) }} – unten als neuer Antrag entscheiden.
             </p>
 
-            <!-- Eine Antragsliste hat selbst keine Einträge: die Anträge sind ihre Unterpunkte -->
-            <EintragListe v-if="!t.genehmigungVon && t.typ !== 'antraege' && (t.typ !== 'pendenzen' || protokoll.eintraege.some((e) => e.traktandumId === t.id))" :traktandum-id="t.id" :themenbereich-id="t.themenbereichId" :eintraege="protokoll.eintraege" :gremium="gremium" :personen="personen" :nur-lesen="!darfTraktandum(t)" :person="person" :typ="kindTyp(wirksamerTyp(t))" :antraege-frei="kurz" :erlaubte-typen="typenFuer(t)" :darf-eintrag="zuschnitt?.eintrag" />
+            <!-- Anträge- und Pendenzen-Listen: weitere Anträge bzw. Pendenzen lassen sich während der Sitzung direkt hier erfassen -->
+            <EintragListe v-if="!t.genehmigungVon" :traktandum-id="t.id" :themenbereich-id="t.themenbereichId" :eintraege="protokoll.eintraege" :gremium="gremium" :personen="personen" :nur-lesen="!darfTraktandum(t)" :person="person" :typ="kindTyp(wirksamerTyp(t))" :erlaubte-typen="typenFuer(t)" :darf-eintrag="zuschnitt?.eintrag" />
 
             <Unterpunkte :liste="t.untertraktanden" :nummer="t._nr || String(i + 1)" :eltern-typ="kindTyp(t.typ)" :geerbt="darfTraktandum(t)" :pruefen="darfEigenen" :themenbereiche="gremium.themenbereiche" :themenbereich-oben="t.themenbereichId" :aktiv-id="kopfAktiv" :bearbeiter-auswahl="zuweisAuswahl" :nur-person="vollVorprotokoll ? null : person" im-protokoll @klick="unterpunktKlick" @fertig="kopfAktiv = null">
               <template #default="{ u, typ, darf, tb }">
@@ -169,7 +169,7 @@ export default {
                   <span class="badge violett" style="margin-right: 0.25rem">Vertagt</span>
                   an der Sitzung vom {{ formatDatum(uebertrageneAntraege[u.antragId].sitzung.datum) }} – unten als neuer Antrag entscheiden.
                 </p>
-                <div v-if="!u.genehmigungVon && typ !== 'antraege' && typ !== 'pendenzen'" class="mt-1">
+                <div v-if="!u.genehmigungVon" class="mt-1">
                   <EintragListe :traktandum-id="u.id" :themenbereich-id="tb" :eintraege="protokoll.eintraege" :gremium="gremium" :personen="personen" :nur-lesen="!darf && !zuschnitt" :person="person" :typ="typ" :erlaubte-typen="typenFuer(u)" :darf-eintrag="zuschnitt?.eintrag" />
                 </div>
               </template>
@@ -551,6 +551,7 @@ export default {
     }
     const protokoll = sitzungenStore.protokollVonSitzung(this.sitzungId)
     if (protokoll && this.voll) sitzungenStore.ergaenzeAntraege(protokoll.id) // später übernommene vertagte Anträge nachziehen
+    if (protokoll && this.voll && this.sitzung.status !== 'abgeschlossen' && !istGenehmigt(this.sitzung)) sitzungenStore.entferneLeereEintraege(protokoll)
     if (protokoll) this.arbeitskopie(protokoll)
     this.gespeichertUm = this.uhrzeit()
   },

@@ -138,6 +138,21 @@ export function istEintragPunkt(punkt, elternTyp = '') {
   return ['antrag', 'pendenz'].includes(elternTyp || punkt.typ)
 }
 
+/* Antrags- oder Pendenz-Punkt ohne Inhalt (nur Titel): wird beim Start kein Eintrag – im Protokoll steht stattdessen
+   «+ Antrag» bzw. «+ Pendenz», statt eines leeren Eintrags mit «Offen» */
+export function istLeererEintragPunkt(punkt) {
+  return !punkt.notiz?.trim() && !punkt.anhaenge?.length && !punkt.zugewiesen?.length && !punkt.faelligBis
+}
+
+/* Unberührter Eintrag aus einem leeren Antrags- oder Pendenz-Punkt (Protokolle bis 1.5.28): ohne Inhalt, Zuweisung,
+   Frist, Notiz und Beschluss */
+export function istLeererEintrag(e) {
+  if (!['antrag', 'pendenz'].includes(e.typ) || e.vorherigerAntragId) return false
+  const stimmen = Object.values(e.stimmen || {}).some((w) => w !== null && w !== '')
+  return !e.inhalt?.trim() && !e.notiz?.trim() && !e.anhaenge?.length && !e.zugewiesen?.length && !e.zustaendig?.length && !e.faelligBis && !stimmen &&
+    (e.antragStatus || 'offen') === 'offen' && (e.pendenzStatus || 'offen') === 'offen'
+}
+
 export function notizPlatzhalter(punkt, elternTyp = '') {
   if (!istEintragPunkt(punkt, elternTyp)) return 'Notiz …'
   return (elternTyp || punkt.typ) === 'antrag' ? 'Antragstext …' : 'Beschreibung der Pendenz …'

@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 1.5.29
+- Im laufenden Protokoll lassen sich Anträge und Pendenzen wieder bearbeiten und hinzufügen: Titel und Text sind änderbar, und mit «+ Antrag» bzw. «+ Pendenz» kommen neue dazu – auch bei Punkten vom Typ «Anträge» und «Pendenzen».
+- Anträge und Pendenzen ohne Inhalt (im Vorprotokoll nur ein Titel) erscheinen im Protokoll nicht mehr als leerer Eintrag mit «Offen»; dort steht stattdessen der Knopf zum Hinzufügen. Solche leeren Einträge in laufenden Protokollen verschwinden beim nächsten Öffnen.
+
 ## 1.5.28
 - Sicherheit: Neue Konten bestätigen ihre E-Mail-Adresse über einen Link, bevor Ormeet sie über die E-Mail einer Kurzsitzung zuordnet. Den Link öffnest du, während du mit dem Konto angemeldet bist; unter «Mein Konto» kannst du ihn erneut anfordern. Bestehende Konten sind nicht betroffen.
 - Der Genehmigungs-Punkt im Vorprotokoll lässt sich nur noch verschieben, nicht mehr bearbeiten. Im Protokoll wählst du dort den Entscheid: genehmigt (mit Ja-, Nein- und Enthaltungsstimmen) oder zur Überarbeitung zurückgestellt bis zu einem Datum oder zur nächsten Sitzung.
