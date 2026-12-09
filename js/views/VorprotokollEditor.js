@@ -62,7 +62,7 @@ export default {
         <router-link :to="'/sitzung/' + sitzung.id + '/terminfindung'" class="btn btn-primary">Zur Terminfindung</router-link>
       </div>
 
-      <SitzungKopfdaten :sitzung="sitzung" :personen="personen" :nur-lesen="!voll" :aufgaben-bestimmen="!gesperrt && darfAufgabenBestimmen(sitzung)" :anwesend="voll || darfAufgabenBestimmen(sitzung) ? anwesendeIds : null" :genehmigung="genehmigungKopf" @genehmigung="genehmigungSetzen" @platzieren="platzieren = true" />
+      <SitzungKopfdaten :sitzung="sitzung" :personen="personen" :nur-lesen="!voll" :aufgaben-bestimmen="!gesperrt && darfAufgabenBestimmen(sitzung)" :anwesend="voll || darfAufgabenBestimmen(sitzung) ? anwesendeIds : null" :genehmigung="genehmigungKopf" @genehmigung="genehmigungSetzen" @platzieren="platzierenStarten" />
 
       <div class="grid-2" style="gap: 2rem">
         <section class="card">
@@ -241,9 +241,15 @@ export default {
         this.platzieren = false
         return
       }
-      const vorherige = this.vorherigeOffen
-      this.vorprotokoll.genehmigung = { sitzungId: vorherige.id }
-      this.vorprotokoll.traktanden.push(neuesTraktandum({ titel: 'Genehmigung Protokoll vom ' + formatDatum(vorherige.datum), genehmigungVon: vorherige.id, reihenfolge: this.vorprotokoll.traktanden.length + 1 }))
+      this.vorprotokoll.genehmigung = { sitzungId: this.vorherigeOffen.id }
+      this.platzierenStarten()
+    },
+    /* Punkt im Ablauf anlegen, falls es noch keinen gibt (z. B. Festlegung aus Version 1.5.23–1.5.25), und Platzier-Modus öffnen */
+    platzierenStarten() {
+      if (!this.genehmigungPunkt) {
+        const vorherige = sitzungenStore.sitzungById(this.vorprotokoll.genehmigung.sitzungId)
+        this.vorprotokoll.traktanden.push(neuesTraktandum({ titel: 'Genehmigung Protokoll vom ' + formatDatum(vorherige.datum), genehmigungVon: vorherige.id, reihenfolge: this.vorprotokoll.traktanden.length + 1 }))
+      }
       this.platzieren = true
     },
     platziert(liste, index) {

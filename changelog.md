@@ -1,5 +1,8 @@
 # Änderungsverlauf
 
+## 1.5.27
+- Behoben: «Hier platzieren» für die Genehmigung funktionierte nicht, wenn die Genehmigung schon in einer früheren Version festgelegt wurde.
+
 ## 1.5.26
 - Behoben: Beim Bearbeiten eines Eintrags konnte die Seite mit einem Fehler leer bleiben, bis man neu lud.
 - Die Genehmigung des letzten Protokolls hat keine eigene Karte mehr: Ein Häkchen bei den Kopfdaten im Vorprotokoll reicht. Die Genehmigung wird zu einem Punkt im Ablauf, den du mit dem Knopf ⌖ per Klick an die gewünschte Stelle setzt (als Traktandum oder Unterpunkt).
