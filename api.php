@@ -680,6 +680,50 @@ function genehmigungSchuetzen(array $bundle, array $aenderungen) {
   return $aenderungen;
 }
 
+/* Abgeschlossene Sitzungen sind für alle gesperrt, bis sie wieder geöffnet werden: Sitzung, Vorprotokoll und Protokoll */
+/* bleiben, wie sie sind. Ausnahmen: Pendenzen nachführen, Änderungsanträge, die Genehmigung durch die nächste Sitzung. */
+/* Wiedergeöffnet ist die Sitzung, sobald ihr Status in dieser Anfrage nicht mehr «abgeschlossen» ist (das Recht dazu */
+/* prüft sitzungMerge). Löschen ist ebenfalls gesperrt. */
+function abschlussSchuetzen(array $bundle, array $aenderungen) {
+  $neuById = indexById($aenderungen['sitzungen'] ?? []);
+  $gesperrt = []; /* sitzungId => alte Sitzung */
+  foreach ($bundle['sitzungen'] as $s) {
+    if (($s['status'] ?? '') !== 'abgeschlossen') continue;
+    if (isset($neuById[$s['id']]) && ($neuById[$s['id']]['status'] ?? '') !== 'abgeschlossen') continue;
+    $gesperrt[$s['id']] = $s;
+  }
+  if (!$gesperrt) return $aenderungen;
+
+  foreach (['sitzungen', 'vorprotokolle', 'protokolle'] as $typ) {
+    $weg = array_filter($bundle[$typ], fn($d) => isset($gesperrt[$typ === 'sitzungen' ? $d['id'] : $d['sitzungId']]));
+    $aenderungen['geloescht'][$typ] = array_values(array_diff($aenderungen['geloescht'][$typ] ?? [], array_column($weg, 'id')));
+  }
+
+  $liste = [];
+  foreach ($aenderungen['sitzungen'] ?? [] as $neu) {
+    $alt = $gesperrt[$neu['id']] ?? null;
+    if ($alt && empty($alt['genehmigt']) && !empty($neu['genehmigt'])) $alt['genehmigt'] = $neu['genehmigt'];
+    $liste[] = $alt ?? $neu;
+  }
+  $aenderungen['sitzungen'] = $liste;
+
+  foreach (['vorprotokolle', 'protokolle'] as $typ) {
+    $alt = indexById($bundle[$typ]);
+    $liste = [];
+    foreach ($aenderungen[$typ] ?? [] as $neu) {
+      $vorher = $alt[$neu['id']] ?? null;
+      if (!$vorher || !isset($gesperrt[$vorher['sitzungId']])) { $liste[] = $neu; continue; }
+      if ($typ === 'protokolle') {
+        $vorher = pendenzenNachfuehren($vorher, $neu);
+        $vorher['aenderungsantraege'] = $neu['aenderungsantraege'] ?? $vorher['aenderungsantraege'] ?? [];
+      }
+      $liste[] = $vorher;
+    }
+    $aenderungen[$typ] = $liste;
+  }
+  return $aenderungen;
+}
+
 // Eingefrorenes Protokoll: nur Status, Person und Frist bestehender Pendenzen übernehmen
 function pendenzenNachfuehren(array $alt, array $neu) {
   $neuById = indexById($neu['eintraege'] ?? []);
@@ -3009,6 +3053,7 @@ if ($aktion === 'speichern') {
     if (isset($antraege[$p['id']])) $aenderungen['protokolle'][$k]['aenderungsantraege'] = $antraege[$p['id']];
   }
   $aenderungen = genehmigungSchuetzen($bundle, $aenderungen);
+  $aenderungen = abschlussSchuetzen($bundle, $aenderungen);
   $bundle = einarbeiten($bundle, $aenderungen);
   ftruncate($handle, 0);
   rewind($handle);

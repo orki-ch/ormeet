@@ -44,6 +44,7 @@ export default {
             <p v-if="linkKopiert" class="small text-ok mt-1">Verfolger-Link kopiert – wer ihn öffnet, sieht das Protokoll live (nur lesen).</p>
             <p v-else-if="genehmigt" class="small text-ok mt-1">Genehmigt an der Sitzung vom {{ formatDatum(sitzung.genehmigt.datum) }} – dieses Protokoll kann nicht mehr bearbeitet werden.</p>
             <p v-else-if="darfStellen" class="muted small mt-1">Abgeschlossen – eine Änderung beantragst du per Klick auf den betreffenden Punkt.</p>
+            <p v-else-if="sitzung.status === 'abgeschlossen'" class="small muted mt-1">Die Sitzung ist abgeschlossen und kann von niemandem bearbeitet werden. Zum Ändern zuerst über ⋯ wieder öffnen.</p>
             <p v-else-if="person && !voll && !eigene" class="muted small mt-1">Dieses Protokoll ist für dich nur zum Lesen freigegeben.</p>
             <p v-else-if="person && !voll" class="muted small mt-1">Bereiche mit farbigem Rahmen kannst du bearbeiten; alles andere ist nur lesbar.</p>
           </div>

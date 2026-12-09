@@ -69,7 +69,7 @@ function verwaltend(gremiumId) {
 // Sitzung starten und abschliessen: Aufgabe in der Sitzung, Recht «Starten und abschliessen» oder Protokoll «Alles»
 export function darfStarten(sitzung) {
   if (istGenehmigt(sitzung)) return false
-  return verwaltend(sitzung.gremiumId) || istLeitung(sitzung, personIdIm(sitzung.gremiumId)) || eigenesSitzungsrecht(sitzung.gremiumId, 'starten') || vollzugriff(sitzung, 'protokoll')
+  return verwaltend(sitzung.gremiumId) || istLeitung(sitzung, personIdIm(sitzung.gremiumId)) || eigenesSitzungsrecht(sitzung.gremiumId, 'starten') || vollzugriff(sitzung, 'protokoll', true)
 }
 
 // Einladungen per E-Mail senden
@@ -179,7 +179,7 @@ export function istIndividuell(sitzung, dokument) {
 
 // Einzelrecht auf ein Dokument: zusätzlicher allgemeiner Link («Alles» oder gewählte Einzelrechte) oder Person mit «Individuell»
 export function einzelrecht(sitzung, dokument, name) {
-  if (istGenehmigt(sitzung)) return false
+  if (istGenehmigt(sitzung) || sitzung.status === 'abgeschlossen') return false
   const zugriff = sync.zugriff
   if (istLinkZugriff(zugriff)) {
     if (zugriff.sitzungId !== sitzung.id || zugriff.dokument !== dokument) return false
@@ -198,7 +198,7 @@ export function istGenehmigt(sitzung) {
 
 // Darf die eigene Person (Mitglied / Gast) ihre zugewiesenen Traktanden in diesem Dokument bearbeiten? (false bei Freigabe «Lesen»)
 export function darfEigene(sitzung, dokument) {
-  if (istGenehmigt(sitzung) || istLinkZugriff() || istIndividuell(sitzung, dokument)) return false
+  if (istGenehmigt(sitzung) || sitzung.status === 'abgeschlossen' || istLinkZugriff() || istIndividuell(sitzung, dokument)) return false
   const personId = personIdIm(sitzung.gremiumId)
   return !personId || freigabeStufe(sitzung, dokument, personId) !== 'lesen'
 }
@@ -225,9 +225,10 @@ export function darfAenderungEntscheiden(sitzung) {
 }
 
 // Darf das ganze Dokument (Vorprotokoll / Protokoll / Terminfindung) einer Sitzung bearbeitet werden?
-export function vollzugriff(sitzung, dokument = 'protokoll') {
+/* Abgeschlossene Sitzungen sind gesperrt (auch wiederöffnen prüft darfStarten mit ignoriereAbschluss) */
+export function vollzugriff(sitzung, dokument = 'protokoll', ignoriereAbschluss = false) {
   const rolle = rolleIm(sitzung.gremiumId)
-  if (!rolle || istGenehmigt(sitzung)) return false
+  if (!rolle || istGenehmigt(sitzung) || (!ignoriereAbschluss && sitzung.status === 'abgeschlossen')) return false
   if (rolle === 'admin') return true
   if (rolle === 'gremium') return recht('sitzungen', sitzung.gremiumId) === 'bearbeiten'
   const personId = personIdIm(sitzung.gremiumId)

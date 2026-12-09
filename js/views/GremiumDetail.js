@@ -542,6 +542,10 @@ export default {
         hinweis('Das Protokoll dieser Sitzung wurde an der Sitzung vom ' + formatDatum(sitzung.genehmigt.datum) + ' genehmigt. Es kann erst gelöscht werden, wenn jene Sitzung gelöscht wird.')
         return
       }
+      if (sitzung.status === 'abgeschlossen') {
+        hinweis('Die Sitzung ist abgeschlossen und kann nicht gelöscht werden. Zum Löschen zuerst wieder öffnen.')
+        return
+      }
       if (await bestaetigen('Sitzung vom ' + formatDatum(sitzung.datum) + ' inkl. Protokoll löschen?', { gefahr: true })) {
         sitzungenStore.loescheSitzung(sitzung.id)
       }

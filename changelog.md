@@ -1,5 +1,8 @@
 # Änderungsverlauf
 
+## 1.5.22
+- Eine abgeschlossene Sitzung kann von niemandem mehr bearbeitet werden – auch nicht mit Vollzugriff. Wer sie ändern will, öffnet sie zuerst wieder (⋯ → Sitzung wieder öffnen). Pendenzen lassen sich weiterhin nachführen, Änderungsanträge bleiben möglich. Auch löschen lässt sie sich erst nach dem Wiederöffnen.
+
 ## 1.5.21
 - Das Symbol im Browser-Tab ist jetzt das «o» mit dem Haken aus dem Ormeet-Logo.
 
