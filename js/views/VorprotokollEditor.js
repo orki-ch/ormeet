@@ -4,7 +4,7 @@ import { sync, recht } from '../stores/sync.js'
 import { EINZELRECHTE, aktuellePerson, darfAenderungStellen, darfAufgabenBestimmen, darfEinladen, darfStarten, darfEigene, eigeneKennung, einzelrecht, istIndividuell, linksSichtbar, verwaltetSitzung, vollzugriff, rolleIm, zurueckZu, zuschnittSicht } from '../utils/rechte.js'
 import { neuerKey } from '../utils/keys.js'
 import { formatDatum } from '../utils/labels.js'
-import { allePunkte, titelPfad } from '../utils/traktanden.js'
+import { allePunkte, neuesTraktandum, punktEntfernen, punktVerschieben } from '../utils/traktanden.js'
 import { springeZu } from '../utils/springen.js'
 import GaesteListe from '../components/GaesteListe.js'
 import MenuDropdown from '../components/MenuDropdown.js'
@@ -62,7 +62,7 @@ export default {
         <router-link :to="'/sitzung/' + sitzung.id + '/terminfindung'" class="btn btn-primary">Zur Terminfindung</router-link>
       </div>
 
-      <SitzungKopfdaten :sitzung="sitzung" :personen="personen" :nur-lesen="!voll" :aufgaben-bestimmen="!gesperrt && darfAufgabenBestimmen(sitzung)" :anwesend="voll || darfAufgabenBestimmen(sitzung) ? anwesendeIds : null" />
+      <SitzungKopfdaten :sitzung="sitzung" :personen="personen" :nur-lesen="!voll" :aufgaben-bestimmen="!gesperrt && darfAufgabenBestimmen(sitzung)" :anwesend="voll || darfAufgabenBestimmen(sitzung) ? anwesendeIds : null" :genehmigung="genehmigungKopf" @genehmigung="genehmigungSetzen" @platzieren="platzieren = true" />
 
       <div class="grid-2" style="gap: 2rem">
         <section class="card">
@@ -79,23 +79,6 @@ export default {
           </div>
         </section>
 
-        <section v-if="vorherigeOffen" class="card" :class="{ bearbeitbar: voll && !gesperrt }">
-          <h2 class="card-title">Letztes Protokoll genehmigen</h2>
-          <p class="small">Protokoll «{{ vorherigeOffen.titel || 'Sitzung' }}» vom {{ formatDatum(vorherigeOffen.datum) }}</p>
-          <label class="check mt-1">
-            <input type="checkbox" :checked="!!vorprotokoll.genehmigung" :disabled="!voll || gesperrt" @change="genehmigungSetzen($event.target.checked)" />
-            <span>Muss an dieser Sitzung noch genehmigt werden</span>
-          </label>
-          <label v-if="vorprotokoll.genehmigung" class="mt-2" style="display: block">
-            <span class="small muted">Wird behandelt bei</span>
-            <select v-model="vorprotokoll.genehmigung.punktId" class="input" :disabled="!voll || gesperrt">
-              <option value="">– Traktandum oder Unterpunkt wählen –</option>
-              <option v-for="p in punktAuswahl" :key="p.id" :value="p.id">{{ p.text }}</option>
-            </select>
-          </label>
-          <p class="muted small mt-2">Mit der Genehmigung an dieser Sitzung sind keine Änderungsanträge zum letzten Protokoll mehr möglich.</p>
-        </section>
-
         <section class="card">
           <h2 class="card-title">Gäste</h2>
           <GaesteListe :gaeste="vorprotokoll.gaeste" :nur-lesen="!voll && !darfEinzeln('gaeste')" :rechte="rechteSetzen ? (gast) => (rechteFuer = gast.id) : null" :individuell="hatIndividuell" :link-kopieren="(gast) => personenLink(gast.id) && linkKopieren(gast.id)" :hat-link="(gast) => !!personenLink(gast.id)" :status="(gast) => einladungSymbol(gremium.id, sitzung.id, gast.id)" />
@@ -103,12 +86,13 @@ export default {
       </div>
 
       <div>
+        <p v-if="platzieren" class="banner small"><span class="grow">Klicke im Ablauf auf die Stelle für «{{ genehmigungPunkt?.titel }}».</span><button type="button" class="btn btn-ghost" @click="platzieren = false">Abbrechen</button></p>
         <p v-if="!nurLesen && eigene" class="muted small mb-2">Traktanden mit farbigem Rahmen kannst du anklicken und bearbeiten.</p>
         <TraktandenListe v-if="individuell" :traktanden="vorprotokoll.traktanden" :themenbereiche="gremium.themenbereiche" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl"
           :nur-lesen="!zuschnitt && !darfEinzeln('traktandenBearbeiten') && !darfEinzeln('traktandenAendern') && !darfEinzeln('traktandenHinzufuegen')" :ohne-hinzufuegen="!darfEinzeln('traktandenHinzufuegen')"
           :ohne-loeschen="!zuschnitt && darfEinzeln('traktandenAendern') && !darfEinzeln('traktandenBearbeiten')"
           :darf-punkt="zuschnitt ? (t) => zuschnitt.punkt(t) || selbstHinzugefuegt(t) : darfEinzeln('traktandenBearbeiten') || darfEinzeln('traktandenAendern') ? null : selbstHinzugefuegt" :darf-unterpunkt="zuschnitt ? zuschnitt.punkt : null" :neu-von="kennung" />
-        <TraktandenListe v-else :traktanden="vorprotokoll.traktanden" :themenbereiche="gremium.themenbereiche" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl" :nur-person="voll ? null : person" :nur-lesen="nurLesen || !eigene" />
+        <TraktandenListe v-else :traktanden="vorprotokoll.traktanden" :themenbereiche="gremium.themenbereiche" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl" :platzieren="platzieren" @platziere="platziert" :nur-person="voll ? null : person" :nur-lesen="nurLesen || !eigene" />
       </div>
 
 
@@ -121,7 +105,7 @@ export default {
     return { anhangGremiumId: () => this.vorprotokoll && this.gremium.id }
   },
   data() {
-    return { kopiert: '', rechteFuer: '', einladungOffen: false }
+    return { kopiert: '', rechteFuer: '', einladungOffen: false, platzieren: false }
   },
   computed: {
     vorprotokoll() {
@@ -147,8 +131,14 @@ export default {
       const vorherige = sitzungenStore.vorherigeSitzung(this.sitzung.id)
       return vorherige && !vorherige.genehmigt ? vorherige : null
     },
-    punktAuswahl() {
-      return allePunkte(this.vorprotokoll.traktanden).map((p) => ({ id: p.id, text: (titelPfad(this.vorprotokoll.traktanden, p.id) || []).join(' › ') || 'Ohne Titel' }))
+    /* Der Punkt im Ablauf, der die Genehmigung des letzten Protokolls ist */
+    genehmigungPunkt() {
+      return allePunkte(this.vorprotokoll.traktanden).find((p) => p.genehmigungVon)
+    },
+    genehmigungKopf() {
+      const vorherige = this.vorherigeOffen || sitzungenStore.sitzungById(this.vorprotokoll.genehmigung?.sitzungId)
+      if (!vorherige) return null
+      return { vorherige, an: !!this.vorprotokoll.genehmigung, bearbeitbar: this.voll && !this.gesperrt }
     },
     gesperrt() {
       return !!sitzungenStore.protokollVonSitzung(this.sitzung.id)
@@ -245,7 +235,21 @@ export default {
   },
   methods: {
     genehmigungSetzen(an) {
-      this.vorprotokoll.genehmigung = an ? { sitzungId: this.vorherigeOffen.id, punktId: '' } : null
+      if (!an) {
+        punktEntfernen(this.vorprotokoll.traktanden, this.genehmigungPunkt?.id)
+        this.vorprotokoll.genehmigung = null
+        this.platzieren = false
+        return
+      }
+      const vorherige = this.vorherigeOffen
+      this.vorprotokoll.genehmigung = { sitzungId: vorherige.id }
+      this.vorprotokoll.traktanden.push(neuesTraktandum({ titel: 'Genehmigung Protokoll vom ' + formatDatum(vorherige.datum), genehmigungVon: vorherige.id, reihenfolge: this.vorprotokoll.traktanden.length + 1 }))
+      this.platzieren = true
+    },
+    platziert(liste, index) {
+      punktVerschieben(this.vorprotokoll.traktanden, this.genehmigungPunkt.id, liste, index)
+      this.vorprotokoll.traktanden.forEach((t, i) => (t.reihenfolge = i + 1))
+      this.platzieren = false
     },
     formatDatum,
     einladungSymbol,

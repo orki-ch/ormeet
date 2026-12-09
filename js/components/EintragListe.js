@@ -54,7 +54,7 @@ export default {
               </MenuDropdown>
               <ThemenbereichSelect v-model="e.themenbereichId" :themenbereiche="gremium.themenbereiche" class="btn-pille" />
               <MenuDropdown>
-                <button v-if="gremium.themenbereiche.length" class="menu-item" @click="neuerThemenbereichOffen = !neuerThemenbereichOffen">Neuen Themenbereich anlegen</button>
+                <button v-if="gremium.themenbereiche?.length" class="menu-item" @click="neuerThemenbereichOffen = !neuerThemenbereichOffen">Neuen Themenbereich anlegen</button>
                 <button class="menu-item menu-item-danger" @click="eintraege.splice(eintraege.indexOf(e), 1); aktiv = null">Eintrag löschen</button>
               </MenuDropdown>
             </span>
@@ -183,13 +183,14 @@ export default {
     },
     // Neuer Eintrag entsteht direkt im Bearbeitungsmodus
     hinzufuegen() {
-      const eintrag = { id: crypto.randomUUID(), traktandumId: this.traktandumId, themenbereichId: this.themenbereichId, typ: this.neuerTyp, titel: '', inhalt: '', anhaenge: [] }
+      const eintrag = { id: crypto.randomUUID(), traktandumId: this.traktandumId, themenbereichId: this.themenbereichId, typ: this.neuerTyp, titel: '', inhalt: '', anhaenge: [], zustaendig: [] }
       this.typGeaendert(eintrag)
       this.eintraege.push(eintrag)
       this.oeffnen(eintrag)
     },
     // Statusfelder passend zum Typ sicherstellen
     typGeaendert(eintrag) {
+      eintrag.zustaendig ??= []
       if (eintrag.typ === 'antrag') {
         eintrag.antragStatus ||= 'offen'
         eintrag.stimmen ||= { ja: null, nein: null, enthaltung: null }

@@ -102,6 +102,7 @@ export function ergaenzeFelder(bundle) {
     p.gaeste.forEach(gast)
     p.eintraege.forEach((e) => {
       e.anhaenge ??= []
+      e.zustaendig ??= [] // Zuständig bei allen Einträgen (seit 1.5.23)
       if (e.typ === 'antrag') {
         e.stimmen ??= { ja: null, nein: null, enthaltung: null }
         e.vorherigerAntragId ??= null // Antrag, der an einer früheren Sitzung vertagt wurde

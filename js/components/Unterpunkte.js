@@ -33,12 +33,15 @@ export default {
     nurPerson: { type: Object, default: null },
     imProtokoll: { type: Boolean, default: false },
     themenbereiche: { type: Array, default: () => [] },
+    platzieren: { type: Boolean, default: false }, /* Platzier-Modus: Stellen zum Einfügen anzeigen */
     themenbereichOben: { type: String, default: '' }, // wirksamer Themenbereich des Elements darüber («wie darüber»)
   },
-  emits: ['klick', 'fertig'],
+  emits: ['klick', 'fertig', 'platziere'],
   inject: { aenderung: { default: null }, anhangGremiumId: { default: () => () => '' } }, // Protokoll nach Abschluss: Klick auf den Kopf beantragt eine Änderung
   template: `
-    <div v-for="(u, j) in liste" :id="u.id" :key="u.id" class="sub" :class="[typKlasse(u), { [klasse]: !geerbt && darf(u) && !imEdit(u), editing: einzeln(u) }]" @click.stop="!imEdit(u) && $emit('klick', u, darf(u))">
+    <template v-for="(u, j) in liste" :key="u.id">
+    <button v-if="platzieren" type="button" class="platz" @click.stop="$emit('platziere', liste, j)">Hier platzieren</button>
+    <div :id="u.id" class="sub" :class="[typKlasse(u), { [klasse]: !geerbt && darf(u) && !imEdit(u), editing: einzeln(u) }]" @click.stop="!imEdit(u) && $emit('klick', u, darf(u))">
       <div class="sub-kopf" @click="!imEdit(u) && !darf(u) && aenderung?.aktiv() && aenderung.oeffnen(u.id, nr(j) + ' ' + u.titel, $event)">
         <span class="nr">{{ nr(j) }}</span>
         <template v-if="imEdit(u)">
@@ -79,7 +82,7 @@ export default {
       <PendenzFelder v-else-if="!imProtokoll && (elternTyp || u.typ) === 'pendenz'" :daten="u" :auswahl="bearbeiterAuswahl" :darf="imEdit(u)" />
       <Anhaenge v-if="anhangGremiumId() && u.anhaenge" :liste="u.anhaenge" :gremium-id="anhangGremiumId()" :darf="imEdit(u)" />
       <slot :u="u" :nr="nr(j)" :typ="elternTyp || u.typ" :darf="darf(u)" :tb="wirksam(u)"></slot>
-      <Unterpunkte v-if="u.untertraktanden?.length" :liste="u.untertraktanden" :nummer="nr(j)" :tiefe="tiefe + 1" :eltern-typ="kindTyp(elternTyp || u.typ)" :geerbt="darf(u)" :pruefen="pruefen" :aktiv-id="aktivId" :klasse="klasse" :bearbeiten="imEdit(u)" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl" :nur-person="nurPerson" :im-protokoll="imProtokoll" :themenbereiche="themenbereiche" :themenbereich-oben="wirksam(u)" @klick="(k, d) => $emit('klick', k, d)" @fertig="$emit('fertig')">
+      <Unterpunkte v-if="u.untertraktanden?.length" :liste="u.untertraktanden" :nummer="nr(j)" :tiefe="tiefe + 1" :eltern-typ="kindTyp(elternTyp || u.typ)" :geerbt="darf(u)" :pruefen="pruefen" :aktiv-id="aktivId" :klasse="klasse" :bearbeiten="imEdit(u)" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl" :nur-person="nurPerson" :im-protokoll="imProtokoll" :themenbereiche="themenbereiche" :themenbereich-oben="wirksam(u)" :platzieren="platzieren" @platziere="(l, i) => $emit('platziere', l, i)" @klick="(k, d) => $emit('klick', k, d)" @fertig="$emit('fertig')">
         <template v-for="(_, name) in $slots" #[name]="scope"><slot :name="name" v-bind="scope"></slot></template>
       </Unterpunkte>
       <!-- Weiterer Unterpunkt (1.1.1) direkt als Knopf, wie «+ Unterpunkt» beim Traktandum -->
@@ -87,7 +90,10 @@ export default {
         <button v-if="tiefe < MAX_TIEFE && !istEintragPunkt(u, elternTyp)" class="btn btn-ghost" @click.stop="u.untertraktanden.push(neuesUntertraktandum(''))">+ Unterpunkt zu {{ nr(j) }}</button>
         <button v-if="einzeln(u)" class="btn ml-auto" @click.stop="$emit('fertig')">Fertig</button>
       </div>
+      <button v-if="platzieren && !u.untertraktanden?.length && !u.genehmigungVon && tiefe < MAX_TIEFE && !istEintragPunkt(u, elternTyp)" type="button" class="platz" @click.stop="$emit('platziere', u.untertraktanden, 0)">Hier als Unterpunkt von {{ nr(j) }}</button>
     </div>
+    </template>
+    <button v-if="platzieren" type="button" class="platz" @click.stop="$emit('platziere', liste, liste.length)">Hier platzieren</button>
   `,
   data() {
     return { TRAKTANDUM_TYP, TYP_BADGE, PUNKT_TYP, MAX_TIEFE }

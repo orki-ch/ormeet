@@ -391,10 +391,12 @@ export default {
     genehmigt() {
       return istGenehmigt(this.sitzung)
     },
-    /* Im Vorprotokoll festgelegter Punkt, bei dem das letzte Protokoll genehmigt wird */
+    /* Punkt im Ablauf, bei dem das letzte Protokoll genehmigt wird (Vorprotokoll bis 1.5.25: festgelegte punktId) */
     genehmigungPunktId() {
+      const vorherigeId = this.vorherige?.id
       const festgelegt = this.vorprotokollDokument?.genehmigung
-      return festgelegt && festgelegt.sitzungId === this.vorherige?.id && allePunkte(this.traktanden).some((p) => p.id === festgelegt.punktId) ? festgelegt.punktId : ''
+      const punkte = allePunkte(this.traktanden)
+      return punkte.find((p) => p.genehmigungVon === vorherigeId)?.id || (festgelegt?.sitzungId === vorherigeId && punkte.find((p) => p.id === festgelegt.punktId)?.id) || ''
     },
     genehmigungAngesetzt() {
       const vp = sitzungenStore.state.vorprotokolle.find((v) => v.genehmigung?.sitzungId === this.sitzungId)

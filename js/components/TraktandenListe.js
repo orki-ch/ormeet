@@ -36,11 +36,15 @@ export default {
     darfUnterpunkt: { type: Function, default: null }, // Regeln (individuelle Rechte): Unterpunkt einzeln bearbeitbar
     ohneLoeschen: { type: Boolean, default: false }, // Einzelrecht «Traktanden ändern und verschieben»: Haupttraktanden nicht löschen
     neuVon: { type: String, default: '' },
+    platzieren: { type: Boolean, default: false }, /* Platzier-Modus: Stellen zum Einfügen anzeigen */
   },
+  emits: ['platziere'],
   template: `
     <div class="stack">
       <!-- Klick öffnet die Bearbeitung (Capture-Phase, damit «Fertig» im Innern die Karte nicht gleich wieder öffnet) -->
-      <section v-for="(t, i) in traktanden" :id="t.id" :key="t.id" class="card" :class="{ editierbar: hauptEditierbar(t) && aktiv !== t.id, editing: aktiv === t.id }" @click.capture="hauptEditierbar(t) && aktiv !== t.id && (aktiv = t.id)">
+      <template v-for="(t, i) in traktanden" :key="t.id">
+      <button v-if="platzieren" type="button" class="platz" @click="$emit('platziere', traktanden, i)">Hier platzieren</button>
+      <section :id="t.id" class="card" :class="{ editierbar: hauptEditierbar(t) && aktiv !== t.id, editing: aktiv === t.id }" @click.capture="hauptEditierbar(t) && aktiv !== t.id && (aktiv = t.id)">
         <div class="traktandum-kopf">
           <span class="nr">{{ t._nr || i + 1 }}.</span>
           <!-- Bearbeitung: Titel direkt im Element, Bedienelemente daneben -->
@@ -83,13 +87,16 @@ export default {
         <PendenzFelder v-else-if="t.typ === 'pendenz'" :daten="t" :auswahl="bearbeiterAuswahl" :darf="aktiv === t.id" class="eingerueckt" />
         <Anhaenge v-if="anhangGremiumId() && t.anhaenge" :liste="t.anhaenge" :gremium-id="anhangGremiumId()" :darf="aktiv === t.id" class="eingerueckt" />
         <div v-if="t.untertraktanden.length" class="eingerueckt">
-          <Unterpunkte :liste="t.untertraktanden" :nummer="t._nr || String(i + 1)" :eltern-typ="kindTyp(t.typ)" :geerbt="hauptEditierbar(t)" :pruefen="pruefen" :aktiv-id="aktiv" klasse="editierbar" :bearbeiten="aktiv === t.id" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl" :nur-person="nurPerson" :themenbereiche="themenbereiche" :themenbereich-oben="t.themenbereichId" @klick="(u, darf) => subKlick(t, u, darf)" @fertig="aktiv = null" />
+          <Unterpunkte :liste="t.untertraktanden" :nummer="t._nr || String(i + 1)" :eltern-typ="kindTyp(t.typ)" :geerbt="hauptEditierbar(t)" :pruefen="pruefen" :aktiv-id="aktiv" klasse="editierbar" :bearbeiten="aktiv === t.id" :personen="personen" :bearbeiter-auswahl="bearbeiterAuswahl" :nur-person="nurPerson" :themenbereiche="themenbereiche" :themenbereich-oben="t.themenbereichId" :platzieren="platzieren" @platziere="(l, i) => $emit('platziere', l, i)" @klick="(u, darf) => subKlick(t, u, darf)" @fertig="aktiv = null" />
         </div>
         <div v-if="aktiv === t.id" class="eingerueckt row mt-2">
           <button v-if="!istEintragPunkt(t)" class="btn btn-ghost" @click="t.untertraktanden.push(neuesUntertraktandum(''))">+ Unterpunkt</button>
           <button class="btn ml-auto" @click="aktiv = null">Fertig</button>
         </div>
+        <button v-if="platzieren && !t.untertraktanden.length && !t.genehmigungVon && !istEintragPunkt(t)" type="button" class="platz eingerueckt" @click="$emit('platziere', t.untertraktanden, 0)">Hier als Unterpunkt von {{ t._nr || i + 1 }}</button>
       </section>
+      </template>
+      <button v-if="platzieren" type="button" class="platz" @click="$emit('platziere', traktanden, traktanden.length)">Hier platzieren</button>
 
       <p v-if="gesamtDauer" class="muted small">Geplante Dauer insgesamt: {{ formatDauer(gesamtDauer) }}</p>
 

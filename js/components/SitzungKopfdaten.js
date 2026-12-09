@@ -17,7 +17,9 @@ export default {
     nurLesen: { type: Boolean, default: false },
     aufgabenBestimmen: { type: Boolean, default: false },
     anwesend: { type: Array, default: null },
+    genehmigung: { type: Object, default: null }, /* { vorherige, an, bearbeitbar }: letztes Protokoll, das hier noch genehmigt werden kann */
   },
+  emits: ['genehmigung', 'platzieren'],
   template: `
     <div v-if="fehlend.length" class="banner">
       <div class="grow"><strong>Niemand mit der Aufgabe {{ fehlend.join(' bzw. ') }} ist anwesend.</strong> <span class="muted small">{{ aufgabenBestimmen ? 'Bitte in den Kopfdaten eine Vertretung bestimmen – spätestens beim Start der Sitzung.' : 'Die Vertretung bestimmt, wer die Sitzung eingetragen hat oder Zugriffe verwaltet.' }}</span></div>
@@ -51,6 +53,10 @@ export default {
         <div><span class="label">Ort</span>{{ sitzung.ort || '–' }}</div>
         <div><span class="label">Sitzungsleitung</span>{{ personenText(sitzung.sitzungsleitung) || '–' }}</div>
         <div><span class="label">Protokollführung</span>{{ personenText(sitzung.protokollfuehrung) || '–' }}</div>
+        <div v-if="genehmigung" class="row" @click.stop>
+          <label class="check"><input type="checkbox" :checked="genehmigung.an" :disabled="!genehmigung.bearbeitbar" @change="$emit('genehmigung', $event.target.checked)" /><span>Protokoll vom {{ formatDatum(genehmigung.vorherige.datum) }} genehmigen</span></label>
+          <button v-if="genehmigung.an && genehmigung.bearbeitbar" type="button" class="btn btn-ghost btn-icon" data-tip="Im Ablauf platzieren" @click="$emit('platzieren')">⌖</button>
+        </div>
         <div class="span-alle"><span class="label">Spezielles / Bemerkungen</span>{{ sitzung.bemerkungen || '–' }}</div>
       </div>
     </section>

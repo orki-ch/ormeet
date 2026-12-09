@@ -300,6 +300,24 @@ details > summary::-webkit-details-marker {
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 }
 
+.platz {
+  display: block;
+  width: 100%;
+  margin: 0.25rem 0;
+  padding: 0.15rem 0.5rem;
+  border: 1px dashed var(--brand);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--brand) 15%, transparent);
+  }
+}
+
 .span-alle {
   grid-column: 1 / -1;
 }

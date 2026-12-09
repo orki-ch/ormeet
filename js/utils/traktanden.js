@@ -54,6 +54,29 @@ export function allePunkte(traktanden) {
   return traktanden.flatMap((t) => [t, ...alleUnterpunkte(t)])
 }
 
+/* Punkt aus seiner Liste nehmen und in `ziel` an Stelle `index` einfügen (Index bezieht sich auf die Liste vor dem Entfernen) */
+export function punktVerschieben(traktanden, punktId, ziel, index) {
+  const finde = (liste) => {
+    const i = liste.findIndex((p) => p.id === punktId)
+    if (i >= 0) return [liste, i]
+    for (const p of liste) {
+      const treffer = finde(p.untertraktanden || [])
+      if (treffer) return treffer
+    }
+    return null
+  }
+  const [liste, i] = finde(traktanden)
+  const [punkt] = liste.splice(i, 1)
+  ziel.splice(liste === ziel && i < index ? index - 1 : index, 0, punkt)
+}
+
+/* Punkt (samt Unterpunkten) aus der Traktandenliste entfernen */
+export function punktEntfernen(traktanden, punktId) {
+  const i = traktanden.findIndex((p) => p.id === punktId)
+  if (i >= 0) traktanden.splice(i, 1)
+  else traktanden.forEach((p) => punktEntfernen(p.untertraktanden || [], punktId))
+}
+
 // Titel von der Wurzel bis zum Punkt mit dieser ID, z. B. ['Jugendarbeit', 'Lager'] – null, wenn es ihn nicht gibt
 export function titelPfad(traktanden, punktId) {
   const suche = (liste, pfad) => {
