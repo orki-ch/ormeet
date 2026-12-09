@@ -1,4 +1,5 @@
 import ThemenbereichSelect from './ThemenbereichSelect.js'
+import { gleichzeitig } from '../stores/sync.js'
 import PersonenInput from './PersonenInput.js'
 import MenuDropdown from './MenuDropdown.js'
 import Unterpunkte from './Unterpunkte.js'
@@ -7,7 +8,7 @@ import PendenzFelder from './PendenzFelder.js'
 import PendenzUebernommen from './PendenzUebernommen.js'
 import { bearbeitenMixin } from '../utils/bearbeiten.js'
 import { PUNKT_TYP, TRAKTANDUM_TYP, TYP_BADGE, formatDauer } from '../utils/labels.js'
-import { dauerSumme, istEintragPunkt, istBerechtigt, kindTyp, notizPlatzhalter, neuesTraktandum, neuesUntertraktandum, personenText } from '../utils/traktanden.js'
+import { dauerSumme, enthaeltGenehmigung, istEintragPunkt, istBerechtigt, kindTyp, notizPlatzhalter, neuesTraktandum, neuesUntertraktandum, personenText } from '../utils/traktanden.js'
 
 // Traktandenliste mit Unterpunkten (bis drei Ebenen) im Karten-Layout des Protokolls, direkt im übergebenen Array bearbeitet.
 // Bearbeitbare Karten / Unterpunkte tragen einen Rahmen in der Ormeet-Farbe; Klick öffnet die Bearbeitung im selben Layout:
@@ -45,6 +46,7 @@ export default {
       <template v-for="(t, i) in traktanden" :key="t.id">
       <button v-if="platzieren" type="button" class="platz" @click="$emit('platziere', traktanden, i)">Hier platzieren</button>
       <section :id="t.id" class="card" :class="{ editierbar: hauptEditierbar(t) && aktiv !== t.id, editing: aktiv === t.id }" @click.capture="hauptEditierbar(t) && aktiv !== t.id && (aktiv = t.id)">
+        <p v-if="gleichzeitig[t.id]" class="gleichzeitig-info">Gleichzeitig gespeichert – deine Änderung gilt.</p>
         <div class="traktandum-kopf">
           <span class="nr">{{ t._nr || i + 1 }}.</span>
           <!-- Bearbeitung: Titel direkt im Element, Bedienelemente daneben -->
@@ -54,13 +56,13 @@ export default {
               <!-- Schlanke Pillen: Themenbereich (direkt als Auswahl), Personen (Verantwortlich, Rechte), Einstellungen (Typ, Dauer) -->
               <ThemenbereichSelect v-model="t.themenbereichId" :themenbereiche="themenbereiche" class="btn-pille" />
               <MenuDropdown :text="'Personen: ' + (personenText(t.verantwortliche) || '–')" panel>
-                <label class="stack-xs"><span class="label">Verantwortlich</span><PersonenInput v-model="t.verantwortliche" :personen="personen" placeholder="Name eingeben oder wählen" :nur-eigene="nurPerson?.id" /></label>
+                <label class="stack-xs"><span class="label">Verantwortlich</span><PersonenInput v-model="t.verantwortliche" :personen="bearbeiterAuswahl" placeholder="Personen, Rollen oder Gruppen" :nur-eigene="nurPerson?.id" /></label>
                 <label v-if="!nurPerson" class="stack-xs"><span class="label">Dürfen zusätzlich bearbeiten</span><PersonenInput v-model="t.bearbeiter" :personen="bearbeiterAuswahl" placeholder="Personen, Rollen oder Gruppen" nur-liste /></label>
               </MenuDropdown>
               <MenuDropdown :text="'Einstellungen: ' + ([PUNKT_TYP[t.typ], formatDauer(t.dauer)].filter(Boolean).join(' · ') || '–')" panel>
                 <label class="stack-xs"><span class="label">Typ der Einträge</span>
                   <select v-model="t.typ" class="input" title="Gilt im Protokoll für alles unter diesem Traktandum – «Antrag»: Titel und Notiz werden dort zum offenen Antrag; «Anträge»: jeder Unterpunkt ist ein Antrag">
-                    <option v-for="(label, wert) in TRAKTANDUM_TYP" :key="wert" :value="wert" :disabled="['antrag', 'pendenz'].includes(wert) && t.untertraktanden.length > 0">{{ label }}</option>
+                    <option v-for="(label, wert) in TRAKTANDUM_TYP" :key="wert" :value="wert" :disabled="(['antrag', 'pendenz'].includes(wert) && t.untertraktanden.length > 0) || (['antraege', 'pendenzen'].includes(wert) && enthaeltGenehmigung(t))">{{ label }}</option>
                   </select>
                 </label>
                 <label class="stack-xs"><span class="label">Geplante Dauer</span><span class="dauer"><input v-model.number="t.dauer" type="number" min="0" step="5" class="input" placeholder="–" @change="dauerBereinigen(t)" /> Min.</span></label>
@@ -93,7 +95,7 @@ export default {
           <button v-if="!istEintragPunkt(t)" class="btn btn-ghost" @click="t.untertraktanden.push(neuesUntertraktandum(''))">+ Unterpunkt</button>
           <button class="btn ml-auto" @click="aktiv = null">Fertig</button>
         </div>
-        <button v-if="platzieren && !t.untertraktanden.length && !t.genehmigungVon && !istEintragPunkt(t)" type="button" class="platz eingerueckt" @click="$emit('platziere', t.untertraktanden, 0)">Hier als Unterpunkt von {{ t._nr || i + 1 }}</button>
+        <button v-if="platzieren && !t.untertraktanden.length && !t.genehmigungVon && !istEintragPunkt(t) && !istEintragPunkt(t, kindTyp(t.typ))" type="button" class="platz eingerueckt" @click="$emit('platziere', t.untertraktanden, 0)">Hier als Unterpunkt von {{ t._nr || i + 1 }}</button>
       </section>
       </template>
       <button v-if="platzieren" type="button" class="platz" @click="$emit('platziere', traktanden, traktanden.length)">Hier platzieren</button>
@@ -107,7 +109,7 @@ export default {
     </div>
   `,
   data() {
-    return { neu: '', TRAKTANDUM_TYP, TYP_BADGE, PUNKT_TYP }
+    return { neu: '', TRAKTANDUM_TYP, TYP_BADGE, PUNKT_TYP, gleichzeitig }
   },
   computed: {
     gesamtDauer() {
@@ -116,13 +118,14 @@ export default {
   },
   methods: {
     neuesUntertraktandum,
+    enthaeltGenehmigung,
     personenText,
     formatDauer,
     istEintragPunkt,
     notizPlatzhalter,
     kindTyp,
     hauptEditierbar(t) {
-      if (this.nurLesen) return false
+      if (this.nurLesen || t.genehmigungVon) return false /* Genehmigungs-Punkt: nur verschiebbar */
       if (this.darfPunkt) return this.darfPunkt(t)
       return !this.nurPerson || istBerechtigt(t, this.nurPerson)
     },

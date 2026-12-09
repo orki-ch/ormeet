@@ -7,11 +7,12 @@ import Anhaenge from '../components/Anhaenge.js'
 import SitzungKopfdaten from '../components/SitzungKopfdaten.js'
 import Unterpunkte from '../components/Unterpunkte.js'
 import Zusatztraktanden from '../components/Zusatztraktanden.js'
+import GenehmigungEntscheid from '../components/GenehmigungEntscheid.js'
 
 // Live-Ansicht eines Protokolls über den Verfolger-Link (nur lesen, aktualisiert sich automatisch)
 export default {
   name: 'ProtokollAnsicht',
-  components: { Anhaenge, SitzungKopfdaten, Unterpunkte, Zusatztraktanden },
+  components: { Anhaenge, GenehmigungEntscheid, SitzungKopfdaten, Unterpunkte, Zusatztraktanden },
   props: {
     verfolgerKey: { type: String, required: true },
   },
@@ -50,6 +51,7 @@ export default {
           <p v-if="t.notiz && !istEintragPunkt(t)" class="notiz pre eingerueckt">{{ t.notiz }}</p>
           <Anhaenge v-if="t.anhaenge" :liste="t.anhaenge" :gremium-id="gremium.id" class="eingerueckt" />
           <div class="eingerueckt mt-2 stack-sm">
+            <GenehmigungEntscheid v-if="genehmigungsPunkte[t.id]" :protokoll="protokoll" :vorherige="genehmigungsPunkte[t.id]" :sitzung-id="sitzung.id" />
             <div v-if="uebertragene[t.pendenzId]" class="pendenz-uebertragen">
               <span class="badge gelb" style="margin-right: 0.25rem">Übertragene Pendenz</span>
               <strong>{{ uebertragene[t.pendenzId].titel }}</strong>
@@ -67,6 +69,7 @@ export default {
             </div>
             <Unterpunkte :liste="t.untertraktanden" :nummer="t._nr || String(i + 1)" :eltern-typ="kindTyp(t.typ)" :themenbereiche="gremium.themenbereiche" :themenbereich-oben="t.themenbereichId" im-protokoll>
               <template #default="{ u, typ }">
+                <GenehmigungEntscheid v-if="genehmigungsPunkte[u.id]" class="mt-1" :protokoll="protokoll" :vorherige="genehmigungsPunkte[u.id]" :sitzung-id="sitzung.id" />
                 <div v-if="uebertragene[u.pendenzId]" class="pendenz-uebertragen mt-1">
                   <span class="badge gelb" style="margin-right: 0.25rem">Übertragene Pendenz</span>
                   <strong>{{ uebertragene[u.pendenzId].titel }}</strong>
@@ -124,6 +127,9 @@ export default {
     },
     zusatz() {
       return { protokoll: this.protokoll, traktanden: this.traktanden, gremium: this.gremium, personen: gremienStore.personen(this.gremium.id, this.protokoll.gaeste) }
+    },
+    genehmigungsPunkte() {
+      return sitzungenStore.genehmigungsPunkte(this.sitzung.id)
     },
     naechsterTermin() {
       return sitzungenStore.sitzungById(this.sitzung.naechsterTerminId)

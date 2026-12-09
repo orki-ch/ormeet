@@ -12,6 +12,10 @@ export default {
     <div class="stack-lg">
       <header class="page-header" style="margin-bottom: 0">
         <p class="kicker">{{ konto.email }}</p>
+        <p v-if="konto.emailBestaetigt === false" class="banner small mt-1">
+          <span class="grow">Deine E-Mail-Adresse ist noch nicht bestätigt. Bis dahin erscheinen Kurzsitzungen, zu denen du per E-Mail eingeladen wirst, nicht hier – öffne dafür den Link aus der Einladung.</span>
+          <button type="button" class="btn" :disabled="laeuft" @click="bestaetigungAnfordern">Bestätigungs-Mail senden</button>
+        </p>
         <h1 class="title">Mein Konto</h1>
       </header>
 
@@ -91,6 +95,18 @@ export default {
     this.konto.mitteilungen ??= { rhythmus: 'taeglich', wochentag: 1, mailAus: [], glockeAus: [] }
   },
   methods: {
+    async bestaetigungAnfordern() {
+      this.laeuft = true
+      try {
+        await api.anfrage('email_bestaetigung_senden', '', {})
+        this.fehler = false
+        this.meldung = 'Der Link zum Bestätigen ist an ' + this.konto.email + ' unterwegs (höchstens einmal pro Viertelstunde).'
+      } catch (fehler) {
+        this.fehler = true
+        this.meldung = fehler.message
+      }
+      this.laeuft = false
+    },
     async speichern(daten) {
       this.laeuft = true
       this.meldung = ''

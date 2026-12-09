@@ -309,7 +309,7 @@ export default {
             <span class="label" style="margin: 0">Konto <InfoKnopf titel="Konto" text="Mit einem Konto sieht die Person dieses Gremium in ihrer Übersicht – zusätzlich zum persönlichen Link. Name und E-Mail kommen dann vom Konto. Ein verknüpfter persönlicher Link öffnet nur noch nach der Anmeldung." /></span>
             <select v-model="mitglied.benutzerId" class="input" @change="kontoGewaehlt">
               <option :value="null">Kein Konto verknüpft</option>
-              <option v-for="k in kontoAuswahl" :key="k.id" :value="k.id">{{ k.name }} · {{ k.email }}</option>
+              <option v-for="k in kontoAuswahl" :key="k.id" :value="k.id">{{ k.name }} · {{ k.email }}{{ k.emailBestaetigt === false ? ' (E-Mail unbestätigt)' : '' }}</option>
             </select>
           </div>
           <p v-else-if="mitglied.benutzerId" class="small muted">Mit einem Konto verknüpft ({{ kontoName(mitglied.benutzerId) }}).</p>
@@ -401,10 +401,11 @@ export default {
     kontenVerwalten() {
       return this.istSuperadmin || (sync.zugriff?.rolle === 'benutzer' && this.istAdmin)
     },
-    // Konto mit der E-Mail des Mitglieds zuoberst
+    // Konto mit der E-Mail des Mitglieds zuoberst – nur bei bestätigter E-Mail (sonst könnte sie jemand bloss eingetragen haben)
     kontoAuswahl() {
       const email = (this.mitglied?.email || '').toLowerCase()
-      return [...sync.konten].sort((a, b) => (b.email.toLowerCase() === email) - (a.email.toLowerCase() === email))
+      const passt = (k) => k.emailBestaetigt !== false && k.email.toLowerCase() === email
+      return [...sync.konten].sort((a, b) => passt(b) - passt(a))
     },
     sichtbareTabs() {
       const tabs = {}

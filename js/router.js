@@ -1,9 +1,9 @@
 import { api } from './api.js'
-import { laden, sync, recht } from './stores/sync.js'
+import { zurueckZumAllgemeinenLink, laden, sync, recht } from './stores/sync.js'
 import { sitzungenStore } from './stores/sitzungen.js'
 import { gremienStore } from './stores/gremien.js'
 import { darfAenderungStellen, darfStarten, rolleIm, vollzugriff } from './utils/rechte.js'
-import { bestaetigen } from './utils/dialog.js'
+import { bestaetigen, hinweis } from './utils/dialog.js'
 import Login from './views/Login.js'
 import GremiumListe from './views/GremiumListe.js'
 import GremiumDetail from './views/GremiumDetail.js'
@@ -97,9 +97,36 @@ async function mitLinkAnmelden(key, passt) {
   return true
 }
 
+// Angemeldetes Konto öffnet einen allgemeinen Link: Es tritt mit dem Konto bei und bleibt angemeldet, ohne Namensabfrage.
+// null: kein Konto oder kein allgemeiner Link (z. B. mit Passwort) – dann öffnet der Link wie bisher.
+async function mitKontoBeitreten(key) {
+  if (!(await angemeldet()) || sync.zugriff.rolle !== 'benutzer') return null
+  const ergebnis = await api.anfrage('link_beitreten', '', { key }).catch(() => null)
+  if (!ergebnis) return null
+  if (ergebnis.status === 'erfasst') {
+    hinweis(`Mit deiner E-Mail ${sync.zugriff.email} bist du bei dieser Sitzung schon erfasst. Dein persönlicher Link ist an diese Adresse unterwegs (höchstens einmal pro Viertelstunde).`)
+    return '/'
+  }
+  sync.zugriff = null
+  await angemeldet()
+  return gastPfad({ sitzungId: ergebnis.sitzungId })
+}
+
 router.beforeEach(async (to) => {
   if (['/login', '/hilfe', '/datenschutz'].includes(to.path) || to.path.startsWith('/passwort/') || to.path.startsWith('/einladung/')) return true
   if (to.path === '/gesperrt') return sync.gesperrt ? true : '/'
+  // Link aus der Mail zum Bestätigen der Konto-E-Mail
+  if (to.path.startsWith('/bestaetigen/')) {
+    if (!(await angemeldet()) || !['benutzer', 'admin'].includes(sync.zugriff.rolle)) return { path: '/login', query: { weiter: to.fullPath } }
+    await api
+      .anfrage('email_bestaetigen', '', { code: to.path.split('/')[2] })
+      .then(() => {
+        sync.zugriff = null // Konto neu laden: Kurzsitzungen per E-Mail erscheinen
+        return hinweis('Deine E-Mail-Adresse ist bestätigt.')
+      })
+      .catch((fehler) => hinweis(fehler.message))
+    return '/'
+  }
 
   if (to.name === 'zugang') {
     const key = to.params.zugangsKey
@@ -133,7 +160,11 @@ router.beforeEach(async (to) => {
   }
   if (to.name === 'freigabe') {
     const key = to.params.freigabeLinkKey
-    await mitLinkAnmelden(key, () => sitzungenStore.vorprotokollByKey(key) || sitzungenStore.vorprotokollByPersonKey(key))
+    const passt = () => sitzungenStore.vorprotokollByKey(key) || sitzungenStore.vorprotokollByPersonKey(key)
+    const ziel = (await angemeldet()) && !passt() ? await mitKontoBeitreten(key) : null
+    if (ziel) return ziel
+    await mitLinkAnmelden(key, passt)
+    if (!sync.zugriff && !sync.gesperrt && zurueckZumAllgemeinenLink(key)) return '/' // eigener Link ungültig (Gast entfernt): wieder über den allgemeinen Link
     if (sync.gesperrt) return gesperrtPfad(to)
     if (sync.zugriff?.rolle === 'person') return startPfad() // frühere Adresse einer mit einem Mitglied zusammengeführten Person
     if (sync.zugriff?.rolle !== 'freigabe') return to.params.seite ? `/freigabe/${key}` : true // z. B. Superadmin mit dem Link
@@ -142,6 +173,8 @@ router.beforeEach(async (to) => {
     return seiten.includes(to.params.seite || 'vorprotokoll') || freigabePfad(seiten[0])
   }
   if (to.name === 'link') {
+    const ziel = (await angemeldet()) && api.token !== to.params.linkKey ? await mitKontoBeitreten(to.params.linkKey) : null
+    if (ziel) return ziel
     await mitLinkAnmelden(to.params.linkKey, () => sync.zugriff?.rolle === 'link' && api.token === to.params.linkKey)
     return sync.gesperrt ? gesperrtPfad(to) : linkPfad()
   }

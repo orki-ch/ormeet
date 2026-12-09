@@ -65,22 +65,23 @@ export default {
         <div><InfoKnopf label="Technischer Hinweis" text="Vor einem Update empfiehlt sich eine Sicherung des Ordners data/ und der Datei schluessel.php. Nach der Installation lädt die Seite neu." /></div>
       </section>
 
-      <form v-if="sso" class="card stack" @submit.prevent="ssoSpeichern">
+      <!-- Je Anbieter ein eigenes Formular (je ein Client-Secret), gespeichert wird alles zusammen -->
+      <section v-if="sso" class="card stack">
         <div class="card-head">
           <h2 class="card-title">Anmeldung über Anbieter (SSO) <InfoKnopf titel="Anmeldung über Anbieter" text="Personen mit Konto können sich über Sublevia oder Orki anmelden und registrieren. Dazu beim Anbieter eine Anwendung mit dieser Rückruf-Adresse anlegen und Client-ID und Client-Secret hier eintragen. Leer lassen, wenn nicht gewünscht." /></h2>
-          <button class="btn btn-primary" :disabled="laeuft">Speichern</button>
+          <button type="button" class="btn btn-primary" :disabled="laeuft" @click="ssoSpeichern">Speichern</button>
         </div>
         <div class="row"><span class="label" style="margin: 0">Rückruf-Adresse (Redirect URI)</span><code class="input grow truncate" style="line-height: 1.5">{{ sso.callback }}</code></div>
-        <div v-for="(name, id) in sso.anbieter" :key="id" class="block-soft stack-sm">
+        <form v-for="(name, id) in sso.anbieter" :key="id" class="block-soft stack-sm" @submit.prevent="ssoSpeichern">
           <strong>{{ name }}</strong>
           <div class="grid-3">
             <div><span class="label">Server-URL</span><input v-model.trim="sso.sso[id].url" class="input" :placeholder="id === 'sublevia' ? 'https://orki-auth.sublevia.ch' : 'https://meine-organisation.orki.ch'" /></div>
             <div><span class="label">Client-ID</span><input v-model.trim="sso.sso[id].clientId" class="input" /></div>
             <div><span class="label">Client-Secret</span><input v-model.trim="sso.sso[id].clientSecret" class="input" type="password" autocomplete="off" /></div>
           </div>
-        </div>
+        </form>
         <p v-if="ssoMeldung" class="small" :class="ssoFehler ? 'text-err' : 'text-ok'">{{ ssoMeldung }}</p>
-      </form>
+      </section>
 
       <form v-if="sso" class="card stack" @submit.prevent="mailSpeichern">
         <div class="card-head">

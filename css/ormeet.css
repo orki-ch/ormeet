@@ -300,6 +300,15 @@ details > summary::-webkit-details-marker {
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 }
 
+.gleichzeitig-info {
+  margin: 0 0 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--brand);
+  border-radius: 0.5rem;
+  background: var(--brand-hell2);
+  font-size: 0.75rem;
+}
+
 .platz {
   display: block;
   width: 100%;

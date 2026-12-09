@@ -9,8 +9,13 @@ export const ANTRAG_STATUS = { offen: 'Offen', angenommen: 'Angenommen', abgeleh
 
 // Abstimmungsergebnis eines Antrags: «5 Ja · 2 Nein · 1 Enthaltung» – nur bei angenommen / abgelehnt
 export function stimmenText(eintrag) {
-  const st = eintrag.stimmen
-  if (!st || !['angenommen', 'abgelehnt'].includes(eintrag.antragStatus)) return ''
+  if (!['angenommen', 'abgelehnt'].includes(eintrag.antragStatus)) return ''
+  return stimmenZahlen(eintrag.stimmen)
+}
+
+/* «3 Ja · 1 Nein · 2 Enthaltungen» (Antrag, Genehmigung eines Protokolls) */
+export function stimmenZahlen(st) {
+  if (!st) return ''
   const teile = [
     st.ja != null && st.ja !== '' && `${st.ja} Ja`,
     st.nein != null && st.nein !== '' && `${st.nein} Nein`,

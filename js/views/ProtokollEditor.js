@@ -1,8 +1,8 @@
 import { AUFGABEN, gremienStore } from '../stores/gremien.js'
-import { sitzungenStore } from '../stores/sitzungen.js'
-import { sync, speichern as serverSpeichern } from '../stores/sync.js'
+import { genehmigungText, sitzungenStore } from '../stores/sitzungen.js'
+import { gleichzeitig, gleichzeitigZeigen, konfliktId, pfadIds, sync, speichern as serverSpeichern } from '../stores/sync.js'
 import { EINZELRECHTE, aktuellePerson, darfAenderungEntscheiden, darfAenderungStellen, darfAufgabenBestimmen, darfEigene, darfStarten, einzelrecht, istGenehmigt, istIndividuell, linksSichtbar, verwaltetSitzung, vollzugriff, rolleIm, zurueckZu, zuschnittSicht } from '../utils/rechte.js'
-import { allePunkte, titelPfad, dauerSumme, istEintragPunkt, istBerechtigt, kindTyp, personenText, wirksamerTyp } from '../utils/traktanden.js'
+import { allePunkte, punkteMitElternTyp, titelPfad, dauerSumme, istEintragPunkt, istBerechtigt, kindTyp, personenText, wirksamerTyp } from '../utils/traktanden.js'
 import { PENDENZ_STATUS, SITZUNG_STATUS, SITZUNG_STATUS_KLASSE, PUNKT_TYP, TYP_BADGE, formatDatum, formatDauer, sitzungStatus } from '../utils/labels.js'
 import { springeZu } from '../utils/springen.js'
 import EintragListe from '../components/EintragListe.js'
@@ -17,7 +17,10 @@ import Unterpunkte from '../components/Unterpunkte.js'
 import Zusatztraktanden from '../components/Zusatztraktanden.js'
 import KurzTeilnehmende from '../components/KurzTeilnehmende.js'
 import Aenderungsantraege from '../components/Aenderungsantraege.js'
+import GenehmigungEntscheid from '../components/GenehmigungEntscheid.js'
 import Modal from '../components/Modal.js'
+import PersonenInput from '../components/PersonenInput.js'
+import ThemenbereichSelect from '../components/ThemenbereichSelect.js'
 import { neuerKey } from '../utils/keys.js'
 import { neuesTraktandum } from '../utils/traktanden.js'
 import { bestaetigen, hinweis } from '../utils/dialog.js'
@@ -26,7 +29,7 @@ import { gleich, zusammenfuehren } from '../utils/zusammenfuehren.js'
 
 export default {
   name: 'ProtokollEditor',
-  components: { Anhaenge, EintragListe, GaesteListe, MenuDropdown, Modal, PdfExportButton, PendenzUebertragen, RechteFenster, SitzungKopfdaten, Unterpunkte, Zusatztraktanden, KurzTeilnehmende, Aenderungsantraege },
+  components: { Anhaenge, EintragListe, GenehmigungEntscheid, GaesteListe, MenuDropdown, Modal, PdfExportButton, PendenzUebertragen, PersonenInput, RechteFenster, SitzungKopfdaten, ThemenbereichSelect, Unterpunkte, Zusatztraktanden, KurzTeilnehmende, Aenderungsantraege },
   props: {
     sitzungId: { type: String, required: true },
   },
@@ -104,7 +107,7 @@ export default {
             <span v-if="vorherige.genehmigt" class="muted"> an der Sitzung vom {{ formatDatum(vorherige.genehmigt.datum) }}</span>
           </span>
           <router-link :to="'/sitzung/' + vorherige.id + '/protokoll'" class="btn btn-ghost">Protokoll öffnen</router-link>
-          <span v-if="!vorherige.genehmigt && genehmigungPfad" class="small muted">Wird bei «{{ genehmigungPfad }}» behandelt</span>
+          <span v-if="!vorherige.genehmigt && genehmigungPfad" class="small muted">{{ entscheidText || 'Wird bei «' + genehmigungPfad + '» behandelt' }}</span>
           <button v-if="voll && !vorherige.genehmigt && !genehmigungPunktId" class="btn btn-primary" @click="genehmigen">Protokoll genehmigen</button>
         </div>
         <p v-if="!vorherige.genehmigt" class="muted small mt-2">Genehmigt heisst: Das Protokoll wird eingefroren und kann von niemandem mehr geändert werden – nur der Stand der Pendenzen wird weiter nachgeführt. Aufheben lässt sich das nur, indem diese Sitzung gelöscht wird.</p>
@@ -114,13 +117,19 @@ export default {
       <Zusatztraktanden v-if="!kurz" v-bind="zusatz" :nach-id="null" @aktiv="(id) => (zusatzAktiv = id)" />
       <template v-for="(t, i) in traktanden" :key="t.id">
         <section :id="t.id" class="card mit-pille" :class="{ bearbeitbar: darfTraktandum(t) }">
-          <!-- Kurzsitzung: Haupttraktanden entstehen hier; Klick auf den Titel öffnet ihn zum Bearbeiten -->
-          <div class="traktandum-kopf" :class="{ 'zusatz-kopf': kurz && voll && kurzAktiv !== t.id }" @click="kopfKlick(t, i, $event)">
+          <p v-if="gleichzeitig[t.id]" class="gleichzeitig-info">Gleichzeitig gespeichert – deine Änderung gilt.</p>
+          <!-- Klick auf den Kopf öffnet Titel, Notiz, Verantwortliche und Themenbereich zum Bearbeiten; sie gehören zum
+               Vorprotokoll und werden dort nachgeführt. Kurzsitzung: Haupttraktanden entstehen hier (verschieben, löschen). -->
+          <div class="traktandum-kopf" :class="{ 'zusatz-kopf': kopfAktiv !== t.id && kopfBearbeitbar(t) }" @click="kopfKlick(t, i, $event)">
             <span class="nr">{{ t._nr || i + 1 }}.</span>
-            <template v-if="kurz && kurzAktiv === t.id">
+            <template v-if="kopfAktiv === t.id">
               <input v-model.trim="t.titel" class="nahtlos h2 grow" placeholder="Traktandum" />
               <span class="werkzeuge">
-                <MenuDropdown>
+                <ThemenbereichSelect v-model="t.themenbereichId" :themenbereiche="gremium.themenbereiche" class="btn-pille" />
+                <MenuDropdown :text="'Personen: ' + (personenText(t.verantwortliche) || '–')" panel>
+                  <label class="stack-xs"><span class="label">Verantwortlich</span><PersonenInput v-model="t.verantwortliche" :personen="zuweisAuswahl" placeholder="Personen, Rollen oder Gruppen" :nur-eigene="vollVorprotokoll ? null : person?.id" /></label>
+                </MenuDropdown>
+                <MenuDropdown v-if="kurz && voll">
                   <button class="menu-item" :disabled="i === 0" @click="kurzVerschieben(i, -1)">↑ Nach oben</button>
                   <button class="menu-item" :disabled="i === traktanden.length - 1" @click="kurzVerschieben(i, 1)">↓ Nach unten</button>
                   <button class="menu-item menu-item-danger" @click="kurzLoeschen(t)">Traktandum löschen</button>
@@ -130,18 +139,15 @@ export default {
             <h2 v-else :class="{ leer: !t.titel }">{{ t.titel || 'Ohne Titel' }}</h2>
             <span v-if="antraegeAn(t.id)" class="aenderung-marke" title="Offene Änderungsanträge zu diesem Punkt">✎ {{ antraegeAn(t.id) }}</span>
             <span v-if="t.typ" class="badge" :class="TYP_BADGE[t.typ]">{{ PUNKT_TYP[t.typ] }}</span>
-            <span v-if="t.verantwortliche.length" class="muted small">{{ personenText(t.verantwortliche) }}</span>
-            <span v-if="t.themenbereichId" class="badge" :style="themenbereichStil(t.themenbereichId)">{{ themenbereichName(t.themenbereichId) }}</span>
+            <span v-if="kopfAktiv !== t.id && t.verantwortliche.length" class="muted small">{{ personenText(t.verantwortliche) }}</span>
+            <span v-if="kopfAktiv !== t.id && t.themenbereichId" class="badge" :style="themenbereichStil(t.themenbereichId)">{{ themenbereichName(t.themenbereichId) }}</span>
           </div>
-          <p v-if="t.notiz && !istEintragPunkt(t)" class="notiz pre eingerueckt">{{ t.notiz }}</p>
+          <div v-if="kopfAktiv === t.id && !istEintragPunkt(t)" class="eingerueckt"><textarea v-model.trim="t.notiz" v-wachsen class="nahtlos notiz" rows="1" placeholder="Notiz …"></textarea></div>
+          <p v-else-if="t.notiz && !istEintragPunkt(t)" class="notiz pre eingerueckt">{{ t.notiz }}</p>
           <Anhaenge v-if="t.anhaenge" :liste="t.anhaenge" :gremium-id="gremium.id" class="eingerueckt" />
 
           <div class="eingerueckt mt-2 stack-sm">
-            <p v-if="genehmigungPunktId === t.id && vorherige && !vorherige.genehmigt" class="pendenz-uebertragen">
-              <span class="badge gelb" style="margin-right: 0.25rem">Genehmigung</span>
-              Protokoll vom {{ formatDatum(vorherige.datum) }}
-              <button v-if="voll" class="btn btn-primary" style="margin-left: 0.5rem" @click="genehmigen">Protokoll genehmigen</button>
-            </p>
+            <GenehmigungEntscheid v-if="genehmigungsPunkte[t.id]" :protokoll="protokoll" :vorherige="genehmigungsPunkte[t.id]" :sitzung-id="sitzungId" :darf="voll" />
             <!-- Übertragene Pendenz aus früherer Sitzung (Status wird am Original aktualisiert) -->
             <PendenzUebertragen v-if="uebertragene[t.pendenzId]" :eintrag="uebertragene[t.pendenzId].eintrag" :sitzung="uebertragene[t.pendenzId].sitzung" :personen="zuweisAuswahl" :darf="darfTraktandum(t)" />
 
@@ -152,22 +158,18 @@ export default {
             </p>
 
             <!-- Eine Antragsliste hat selbst keine Einträge: die Anträge sind ihre Unterpunkte -->
-            <EintragListe v-if="t.typ !== 'antraege' && (t.typ !== 'pendenzen' || protokoll.eintraege.some((e) => e.traktandumId === t.id))" :traktandum-id="t.id" :themenbereich-id="t.themenbereichId" :eintraege="protokoll.eintraege" :gremium="gremium" :personen="personen" :nur-lesen="!darfTraktandum(t)" :person="person" :typ="kindTyp(wirksamerTyp(t))" :antraege-frei="kurz" :erlaubte-typen="typenFuer(t)" :darf-eintrag="zuschnitt?.eintrag" />
+            <EintragListe v-if="!t.genehmigungVon && t.typ !== 'antraege' && (t.typ !== 'pendenzen' || protokoll.eintraege.some((e) => e.traktandumId === t.id))" :traktandum-id="t.id" :themenbereich-id="t.themenbereichId" :eintraege="protokoll.eintraege" :gremium="gremium" :personen="personen" :nur-lesen="!darfTraktandum(t)" :person="person" :typ="kindTyp(wirksamerTyp(t))" :antraege-frei="kurz" :erlaubte-typen="typenFuer(t)" :darf-eintrag="zuschnitt?.eintrag" />
 
-            <Unterpunkte :liste="t.untertraktanden" :nummer="t._nr || String(i + 1)" :eltern-typ="kindTyp(t.typ)" :geerbt="darfTraktandum(t)" :pruefen="darfEigenen" :themenbereiche="gremium.themenbereiche" :themenbereich-oben="t.themenbereichId" im-protokoll>
+            <Unterpunkte :liste="t.untertraktanden" :nummer="t._nr || String(i + 1)" :eltern-typ="kindTyp(t.typ)" :geerbt="darfTraktandum(t)" :pruefen="darfEigenen" :themenbereiche="gremium.themenbereiche" :themenbereich-oben="t.themenbereichId" :aktiv-id="kopfAktiv" :bearbeiter-auswahl="zuweisAuswahl" :nur-person="vollVorprotokoll ? null : person" im-protokoll @klick="unterpunktKlick" @fertig="kopfAktiv = null">
               <template #default="{ u, typ, darf, tb }">
-                <p v-if="genehmigungPunktId === u.id && vorherige && !vorherige.genehmigt" class="pendenz-uebertragen mt-1">
-                  <span class="badge gelb" style="margin-right: 0.25rem">Genehmigung</span>
-                  Protokoll vom {{ formatDatum(vorherige.datum) }}
-                  <button v-if="voll" class="btn btn-primary" style="margin-left: 0.5rem" @click="genehmigen">Protokoll genehmigen</button>
-                </p>
+                <GenehmigungEntscheid v-if="genehmigungsPunkte[u.id]" class="mt-1" :protokoll="protokoll" :vorherige="genehmigungsPunkte[u.id]" :sitzung-id="sitzungId" :darf="voll" />
                 <!-- Übernommene Pendenzen und vertagte Anträge stehen seit 1.4.09 dort, wo sie zuletzt waren – auch als Unterpunkt -->
                 <PendenzUebertragen v-if="uebertragene[u.pendenzId]" class="mt-1" :eintrag="uebertragene[u.pendenzId].eintrag" :sitzung="uebertragene[u.pendenzId].sitzung" :personen="zuweisAuswahl" :darf="darf" />
                 <p v-if="uebertrageneAntraege[u.antragId]" class="pendenz-uebertragen mt-1">
                   <span class="badge violett" style="margin-right: 0.25rem">Vertagt</span>
                   an der Sitzung vom {{ formatDatum(uebertrageneAntraege[u.antragId].sitzung.datum) }} – unten als neuer Antrag entscheiden.
                 </p>
-                <div v-if="typ !== 'antraege' && typ !== 'pendenzen'" class="mt-1">
+                <div v-if="!u.genehmigungVon && typ !== 'antraege' && typ !== 'pendenzen'" class="mt-1">
                   <EintragListe :traktandum-id="u.id" :themenbereich-id="tb" :eintraege="protokoll.eintraege" :gremium="gremium" :personen="personen" :nur-lesen="!darf && !zuschnitt" :person="person" :typ="typ" :erlaubte-typen="typenFuer(u)" :darf-eintrag="zuschnitt?.eintrag" />
                 </div>
               </template>
@@ -178,8 +180,8 @@ export default {
             <span class="leise nowrap" title="Geplante Dauer (im Vorprotokoll festgelegt)">geplant {{ formatDauer(t.dauer) }}</span>
             <span class="dauer nowrap" title="Tatsächliche Dauer in Minuten">tatsächlich <input v-model.number="protokoll.dauern[t.id]" type="number" min="0" step="5" class="input" placeholder="–" :disabled="!darfDauer(t)" @change="dauerBereinigen(t.id)" /> Min.</span>
           </div>
-          <div v-if="kurz && kurzAktiv === t.id" class="row mt-1">
-            <button class="btn ml-auto" @click="kurzSchliessen(t)">Fertig</button>
+          <div v-if="kopfAktiv === t.id" class="row mt-1">
+            <button class="btn ml-auto" @click="kopfSchliessen(t)">Fertig</button>
           </div>
           <!-- Neues Zusatztraktandum direkt nach diesem Traktandum: dezente Pille im Zwischenraum zur nächsten Karte -->
           <button v-if="voll && !kurz" type="button" class="zusatz-pille" @click="zusatzHinzufuegen(t.id)">+ Zusatztraktandum</button>
@@ -307,6 +309,7 @@ export default {
   },
   data() {
     return {
+      gleichzeitig,
       protokoll: null, // lokale Arbeitskopie, wird per Auto-Save in den Store geschrieben
       startFenster: null, // Vertretung beim Start: { aufgabe: personId }
       AUFGABEN,
@@ -319,7 +322,7 @@ export default {
       speicherTimer: null,
       linkKopiert: false,
       zusatzAktiv: null, // ID des Zusatztraktandums in Bearbeitung
-      kurzAktiv: null, // Kurzsitzung: ID des Traktandums, dessen Titel bearbeitet wird
+      kopfAktiv: null, // ID des Traktandums / Unterpunkts, dessen Kopf (Titel, Notiz, Personen, Themenbereich) bearbeitet wird
       antragZiel: null, // Änderungsantrag in Arbeit: { zielId, zielText, top, left }
       antragText: '',
       neuerTermin: { datum: '', zeit: '', ort: '', vorlageId: '' },
@@ -391,16 +394,32 @@ export default {
     genehmigt() {
       return istGenehmigt(this.sitzung)
     },
-    /* Punkt im Ablauf, bei dem das letzte Protokoll genehmigt wird (Vorprotokoll bis 1.5.25: festgelegte punktId) */
+    /* { [punktId]: frühere Sitzung }: Punkte im Ablauf, an denen ein früheres Protokoll genehmigt wird */
+    kopfErlaubt() {
+      const punkt = this.kopfAktiv && allePunkte(this.traktanden).find((p) => p.id === this.kopfAktiv)
+      return !punkt || this.kopfBearbeitbar(punkt)
+    },
+    /* Vollzugriff auf das Vorprotokoll: Verantwortliche frei wählen (sonst nur sich selbst, wie im Vorprotokoll) */
+    vollVorprotokoll() {
+      return this.kurz ? this.voll : vollzugriff(this.sitzung, 'vorprotokoll')
+    },
+    genehmigungsPunkte() {
+      return sitzungenStore.genehmigungsPunkte(this.sitzungId)
+    },
+    /* Punkt des letzten Protokolls (für die Karte «Letztes Protokoll») */
     genehmigungPunktId() {
-      const vorherigeId = this.vorherige?.id
-      const festgelegt = this.vorprotokollDokument?.genehmigung
-      const punkte = allePunkte(this.traktanden)
-      return punkte.find((p) => p.genehmigungVon === vorherigeId)?.id || (festgelegt?.sitzungId === vorherigeId && punkte.find((p) => p.id === festgelegt.punktId)?.id) || ''
+      return Object.keys(this.genehmigungsPunkte).find((id) => this.genehmigungsPunkte[id].id === this.vorherige?.id) || ''
+    },
+    entscheidText() {
+      return genehmigungText(this.protokoll, this.sitzung, this.vorherige)
     },
     genehmigungAngesetzt() {
-      const vp = sitzungenStore.state.vorprotokolle.find((v) => v.genehmigung?.sitzungId === this.sitzungId)
-      return vp ? sitzungenStore.sitzungById(vp.sitzungId) : null
+      /* die späteste Sitzung, an der die Genehmigung angesetzt ist (frühere haben sie zurückgestellt) */
+      return sitzungenStore.state.vorprotokolle
+        .filter((v) => v.genehmigung?.sitzungId === this.sitzungId || allePunkte(v.traktanden).some((p) => p.genehmigungVon === this.sitzungId))
+        .map((v) => sitzungenStore.sitzungById(v.sitzungId))
+        .filter((s) => s?.datum)
+        .sort((a, b) => b.datum.localeCompare(a.datum))[0] || null
     },
     genehmigungPfad() {
       return this.genehmigungPunktId ? titelPfad(this.traktanden, this.genehmigungPunktId).join(' › ') : ''
@@ -495,6 +514,10 @@ export default {
     },
   },
   watch: {
+    /* Offener Kopf schliesst, sobald er nicht mehr bearbeitbar ist (abgeschlossen, genehmigt, Rechte geändert) */
+    kopfErlaubt(erlaubt) {
+      if (!erlaubt) this.kopfAktiv = null
+    },
     // Klick auf eine Benachrichtigung, während das Protokoll schon offen ist
     '$route.query.zu'(zu) {
       springeZu(zu)
@@ -597,7 +620,7 @@ export default {
       if (event.key === 'Escape') {
         this.zusatzAktiv = null
         this.antragZiel = null
-        if (this.kurzAktiv) this.kurzSchliessen(this.traktanden.find((t) => t.id === this.kurzAktiv))
+        if (this.kopfAktiv) this.kopfSchliessen(allePunkte(this.traktanden).find((t) => t.id === this.kopfAktiv))
       }
       if ((event.ctrlKey || event.metaKey) && event.key === 's') {
         event.preventDefault()
@@ -622,7 +645,7 @@ export default {
         this.uebernimmt = true
         this.protokoll = zusammen
         this.$nextTick(() => (this.uebernimmt = false))
-        if (konflikte.length) hinweis('Jemand hat gleichzeitig dieselben Stellen im Protokoll geändert. Gespeichert ist deine Änderung.', 'Gleichzeitig bearbeitet')
+        if (konflikte.length) gleichzeitigZeigen(konflikte.map((pfad) => konfliktId(pfadIds(pfad))))
       }
       if (this.kurz) {
         // Kurzsitzung: Teilnehmende und Gäste (mit persönlichem Link) auch im versteckten Vorprotokoll führen
@@ -647,9 +670,9 @@ export default {
       this.zusatzAktiv = zusatz.id
       this.$nextTick(() => document.getElementById(zusatz.id)?.querySelector('.nahtlos')?.focus())
     },
-    // Klick auf den Kopf eines Traktandums: Kurzsitzung bearbeitet den Titel, nach Abschluss ein Änderungsantrag
+    // Klick auf den Kopf eines Traktandums: bearbeiten (wer darf), nach Abschluss ein Änderungsantrag
     kopfKlick(t, i, event) {
-      if (this.kurz && this.voll && this.kurzAktiv !== t.id) return this.kurzOeffnen(t)
+      if (this.kopfAktiv !== t.id && this.kopfBearbeitbar(t)) return this.kopfOeffnen(t)
       if (this.darfStellen) this.antragOeffnen(t.id, `${t._nr || i + 1}. ${t.titel}`, event)
     },
     // Offene Änderungsanträge an dieser Stelle (erledigte werden nicht mehr markiert)
@@ -683,22 +706,45 @@ export default {
     kurzHinzufuegen() {
       const traktandum = neuesTraktandum({ reihenfolge: this.traktanden.length + 1 })
       this.vorprotokollDokument.traktanden.push(traktandum)
-      this.kurzOeffnen(traktandum)
+      this.kopfOeffnen(traktandum)
     },
-    kurzOeffnen(t) {
-      this.kurzAktiv = t.id
+    /* Kopf eines Punkts aus dem Vorprotokoll bearbeitbar? Gespeichert wird das Vorprotokoll – massgebend sind also dessen
+       Rechte, wie auf dem Server (Kurzsitzung: das Protokoll). Antrags- und Pendenz-Punkte nicht: sie sind beim Start zum
+       Eintrag geworden. */
+    kopfBearbeitbar(p) {
+      if (p.genehmigungVon || this.genehmigt || this.sitzung.status === 'abgeschlossen' || this.eintragPunkt(p)) return false
+      if (this.vollVorprotokoll) return true
+      return !!this.person && darfEigene(this.sitzung, this.kurz ? 'protokoll' : 'vorprotokoll') && this.berechtigtImBaum(p)
+    },
+    eintragPunkt(p) {
+      return this.traktanden.some((t) => punkteMitElternTyp(t).some(({ punkt, elternTyp }) => punkt.id === p.id && istEintragPunkt(punkt, elternTyp)))
+    },
+    /* Person ist für den Punkt oder einen Punkt darüber berechtigt (Rechte vererben sich nach unten, wie auf dem Server) */
+    berechtigtImBaum(p) {
+      const suche = (liste, geerbt) =>
+        liste.some((x) => {
+          const darf = geerbt || istBerechtigt(x, this.person)
+          return x.id === p.id ? darf : suche(x.untertraktanden || [], darf)
+        })
+      return suche(this.traktanden, false)
+    },
+    unterpunktKlick(u) {
+      if (this.kopfBearbeitbar(u)) this.kopfOeffnen(u)
+    },
+    kopfOeffnen(t) {
+      this.kopfAktiv = t.id
       this.$nextTick(() => document.getElementById(t.id)?.querySelector('.nahtlos')?.focus())
     },
-    // Fertig: ein leeres Traktandum ohne Einträge verschwindet wieder
-    kurzSchliessen(t) {
-      this.kurzAktiv = null
-      if (t && !t.titel && !this.protokoll.eintraege.some((e) => e.traktandumId === t.id)) this.kurzEntfernen(t)
+    // Fertig: in der Kurzsitzung verschwindet ein leeres Traktandum ohne Einträge wieder
+    kopfSchliessen(t) {
+      this.kopfAktiv = null
+      if (this.kurz && this.traktanden.includes(t) && !t.titel && !this.protokoll.eintraege.some((e) => e.traktandumId === t.id)) this.kurzEntfernen(t)
     },
     async kurzLoeschen(t) {
       const anzahl = this.protokoll.eintraege.filter((e) => e.traktandumId === t.id).length
       if (anzahl && !(await bestaetigen(`Traktandum «${t.titel || 'Ohne Titel'}» mit ${anzahl} Einträgen löschen?`, { gefahr: true }))) return
       this.kurzEntfernen(t)
-      this.kurzAktiv = null
+      this.kopfAktiv = null
     },
     kurzEntfernen(t) {
       const liste = this.vorprotokollDokument.traktanden
@@ -718,6 +764,7 @@ export default {
       setTimeout(() => (this.linkKopiert = false), 3000)
     },
     abschliessen() {
+      this.kopfAktiv = null
       this.sitzung.status = 'abgeschlossen'
       this.speichern()
     },

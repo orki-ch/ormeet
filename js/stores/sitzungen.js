@@ -1,7 +1,7 @@
 import { gremienStore } from './gremien.js'
 import { neuerKey } from '../utils/keys.js'
-import { formatDatum } from '../utils/labels.js'
-import { allePunkte, istEintragPunkt, kopiereTraktandum, neuesTraktandum, neuesUntertraktandum, punkteMitElternTyp, punktMitPfad, titelPfad, unterPunktEinfuegen, wirksamerThemenbereich } from '../utils/traktanden.js'
+import { formatDatum, stimmenZahlen } from '../utils/labels.js'
+import { allePunkte, istEintragPunkt, punktEntfernen, kopiereTraktandum, neuesTraktandum, neuesUntertraktandum, punkteMitElternTyp, punktMitPfad, titelPfad, unterPunktEinfuegen, wirksamerThemenbereich } from '../utils/traktanden.js'
 
 const state = Vue.reactive({ sitzungen: [], vorprotokolle: [], protokolle: [] })
 
@@ -34,6 +34,17 @@ export function fristText(eintrag, sitzung = null) {
   if (eintrag.faelligBis !== 'naechste') return eintrag.faelligBis ? 'bis ' + formatDatum(eintrag.faelligBis) : ''
   const datum = fristDatum(eintrag, sitzung)
   return 'bis zur nächsten Sitzung' + (datum ? ` (${formatDatum(datum)})` : '')
+}
+
+// Entscheid zur Genehmigung eines früheren Protokolls (im Protokoll der genehmigenden Sitzung unter
+// genehmigungen[sitzungId der früheren Sitzung]) als Text
+// (vor 1.5.28 ohne gespeicherten Entscheid: genehmigt, wenn die frühere Sitzung an dieser Sitzung genehmigt wurde)
+export function genehmigungText(protokoll, sitzung, vorherige) {
+  const g = protokoll?.genehmigungen?.[vorherige?.id]
+  const status = g?.status || (vorherige?.genehmigt?.sitzungId === sitzung?.id ? 'genehmigt' : '')
+  if (status === 'genehmigt') return ['Genehmigt', stimmenZahlen(g?.stimmen)].filter(Boolean).join(' · ')
+  if (status === 'zurueckgestellt') return ['Zur Überarbeitung zurückgestellt', fristText({ faelligBis: g.bis }, sitzung)].filter(Boolean).join(' ')
+  return ''
 }
 
 export const sitzungenStore = {
@@ -190,6 +201,35 @@ export const sitzungenStore = {
       .sort((a, b) => b.datum.localeCompare(a.datum))[0]
   },
 
+  // Protokolle, die an dieser Sitzung zur Genehmigung anstehen: das letzte, falls offen, und früher zur Überarbeitung
+  // zurückgestellte, die noch nicht genehmigt sind (älteste zuerst)
+  offeneProtokolle(sitzungId) {
+    const vorherige = sitzungenStore.vorherigeSitzung(sitzungId)
+    if (!vorherige) return []
+    const sitzung = sitzungenStore.sitzungById(sitzungId)
+    const zurueckgestellt = (s) => state.protokolle.some((p) => p.genehmigungen?.[s.id]?.status === 'zurueckgestellt')
+    return sitzungenStore
+      .sitzungenVonGremium(sitzung.gremiumId)
+      .filter((s) => s.datum && s.datum <= vorherige.datum && !s.genehmigt && sitzungenStore.protokollVonSitzung(s.id) && (s.id === vorherige.id || zurueckgestellt(s)))
+  },
+
+  // Genehmigungs-Punkte im Ablauf dieser Sitzung: { [punktId]: frühere Sitzung } – ohne die, die an einer anderen
+  // Sitzung genehmigt wurden. Vorprotokolle aus 1.5.23–1.5.25: genehmigung = { sitzungId, punktId }.
+  genehmigungsPunkte(sitzungId) {
+    const vorprotokoll = sitzungenStore.vorprotokollVonSitzung(sitzungId)
+    if (!vorprotokoll) return {}
+    const punkte = allePunkte(vorprotokoll.traktanden)
+    const alt = vorprotokoll.genehmigung
+    const paare = punkte.filter((p) => p.genehmigungVon).map((p) => [p.id, p.genehmigungVon])
+    if (alt?.punktId && punkte.some((p) => p.id === alt.punktId) && !paare.some(([, id]) => id === alt.sitzungId)) paare.push([alt.punktId, alt.sitzungId])
+    const ergebnis = {}
+    paare.forEach(([punktId, id]) => {
+      const fruehere = sitzungenStore.sitzungById(id)
+      if (fruehere && (!fruehere.genehmigt || fruehere.genehmigt.sitzungId === sitzungId)) ergebnis[punktId] = fruehere
+    })
+    return ergebnis
+  },
+
   // Protokoll einer früheren Sitzung an der angegebenen Sitzung genehmigen: danach ist es eingefroren
   genehmigen(vorherigeId, sitzungId) {
     const sitzung = sitzungenStore.sitzungById(sitzungId)
@@ -203,6 +243,11 @@ export const sitzungenStore = {
     state.sitzungen.forEach((s) => {
       if (s.naechsterTerminId === id) s.naechsterTerminId = null
       if (s.genehmigt?.sitzungId === id) s.genehmigt = null // Genehmigung fällt mit der genehmigenden Sitzung
+    })
+    // Genehmigungs-Punkte zur gelöschten Sitzung entfallen
+    state.vorprotokolle.forEach((v) => {
+      allePunkte(v.traktanden).filter((p) => p.genehmigungVon === id).forEach((p) => punktEntfernen(v.traktanden, p.id))
+      if (v.genehmigung?.sitzungId === id) v.genehmigung = null
     })
   },
 
@@ -321,9 +366,8 @@ export const sitzungenStore = {
       const { eintrag } = treffer
       einfuegen(treffer, {
         titel: `Pendenz: ${eintrag.titel}`,
-        // Personen werden verantwortlich, Rollen und Gruppen dürfen den Punkt zusätzlich bearbeiten
-        verantwortliche: eintrag.zugewiesen.filter((p) => !/^(rolle|gruppe):/.test(p.id || '')).map((p) => ({ ...p })),
-        bearbeiter: eintrag.zugewiesen.filter((p) => /^(rolle|gruppe):/.test(p.id || '')).map((p) => ({ ...p })),
+        // Wem die Pendenz zugewiesen ist (Personen, Rollen, Gruppen), ist für den Punkt verantwortlich
+        verantwortliche: eintrag.zugewiesen.map((p) => ({ ...p })),
         pendenzId: eintrag.id,
       })
     })
@@ -376,7 +420,7 @@ export const sitzungenStore = {
   uebernimmEintraege(protokoll, vorprotokoll) {
     vorprotokoll.traktanden.forEach((t) =>
       punkteMitElternTyp(t)
-        .filter(({ punkt, elternTyp }) => !punkt.antragId && !punkt.pendenzId && istEintragPunkt(punkt, elternTyp))
+        .filter(({ punkt, elternTyp }) => !punkt.antragId && !punkt.pendenzId && !punkt.genehmigungVon && istEintragPunkt(punkt, elternTyp))
         .forEach(({ punkt, elternTyp }) => {
           const typ = elternTyp || punkt.typ
           const gemeinsam = { id: crypto.randomUUID(), traktandumId: punkt.id, themenbereichId: wirksamerThemenbereich(t, punkt.id), typ, titel: punkt.titel, inhalt: punkt.notiz, anhaenge: [] }

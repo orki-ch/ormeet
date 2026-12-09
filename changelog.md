@@ -1,5 +1,18 @@
 # Änderungsverlauf
 
+## 1.5.28
+- Sicherheit: Neue Konten bestätigen ihre E-Mail-Adresse über einen Link, bevor Ormeet sie über die E-Mail einer Kurzsitzung zuordnet. Den Link öffnest du, während du mit dem Konto angemeldet bist; unter «Mein Konto» kannst du ihn erneut anfordern. Bestehende Konten sind nicht betroffen.
+- Der Genehmigungs-Punkt im Vorprotokoll lässt sich nur noch verschieben, nicht mehr bearbeiten. Im Protokoll wählst du dort den Entscheid: genehmigt (mit Ja-, Nein- und Enthaltungsstimmen) oder zur Überarbeitung zurückgestellt bis zu einem Datum oder zur nächsten Sitzung.
+- Der Entscheid zur Genehmigung erscheint gleich im Protokoll, in der Live-Ansicht und im PDF.
+- Ein zurückgestelltes Protokoll wird an den folgenden Sitzungen wieder zur Genehmigung angeboten, bis es genehmigt ist – auch zusammen mit dem letzten Protokoll.
+- Bei Traktanden und Unterpunkten können jetzt auch Rollen und Gruppen verantwortlich sein, wie bei Pendenzen. Wer die Rolle hat, darf den Punkt bearbeiten und wird benachrichtigt.
+- Im Protokoll lassen sich Titel, Notiz, Verantwortliche und Themenbereich der Traktanden und Unterpunkte aus dem Vorprotokoll per Klick auf den Kopf bearbeiten; das Vorprotokoll wird automatisch nachgeführt. Einträge und Zusatztraktanden bleiben nur im Protokoll.
+- Allgemeiner Link: Wer mit einem Konto angemeldet ist, tritt direkt bei und bleibt angemeldet – ohne Namensabfrage. Im Abfragefenster gibt es «Mit Konto anmelden» und «Persönlichen Link per E-Mail».
+- Allgemeiner Link: Wird eine so eingetragene Person wieder entfernt, gilt ihr Link nicht mehr; sie wird beim nächsten Öffnen wieder nach dem Namen gefragt (vorher blieb sie namenlos mit Zugriff).
+- Gleichzeitiges Bearbeiten: statt eines Fensters erscheint ein kleiner Hinweis im betroffenen Element, der nach einigen Sekunden verschwindet. Leere Felder zählen nicht mehr als gleichzeitige Änderung (weniger Fehlalarme).
+- Einstellungen: Chrome meldet bei der Anmeldung über Anbieter keinen Formular-Hinweis mehr.
+- Hat ein Gremium keine Themenbereiche, fehlen sie auch im PDF des Vorprotokolls und bei den Regeln für individuelle Rechte.
+
 ## 1.5.27
 - Behoben: «Hier platzieren» für die Genehmigung funktionierte nicht, wenn die Genehmigung schon in einer früheren Version festgelegt wurde.
 

@@ -109,7 +109,7 @@ export const PROZESSE = {
       d: [2, 1, 'task', 'Ändert Titel 2', '', 'Person B weiss nichts von der Änderung von A.'],
       e: [1, 2, 'task', 'Speichert A', 'Basis X', 'Der Server übernimmt die Änderung von A.'],
       f: [1, 3, 'dec', 'Gleiche Stelle?', '', 'Zusammenführung aus Basis, Stand von B und Serverstand – pro Feld, pro Traktandum oder Eintrag und bei Listen wie der Anwesenheit pro Wert.'],
-      g: [0, 3, 'end', 'Neuere gilt', 'Hinweis an B', 'Haben beide dieselbe Stelle verschieden geändert, gilt die neuere Änderung (B). B erhält den Hinweis «Gleichzeitig bearbeitet» mit der Stelle.'],
+      g: [0, 3, 'end', 'Neuere gilt', 'Hinweis an B', 'Haben beide dieselbe Stelle verschieden geändert, gilt die neuere Änderung (B). Beim betroffenen Element erscheint für B ein kleiner Hinweis «Gleichzeitig gespeichert».'],
       h: [1, 4, 'end', 'Beide bleiben', 'zusammengeführt', 'Verschiedene Stellen: Beide Änderungen bleiben erhalten; der zusammengeführte Stand kommt sofort zurück.'],
     },
     e: [['a', 'c'], ['b', 'd'], ['c', 'e'], ['e', 'f'], ['d', 'f', '', 2], ['f', 'g', 'Ja', 1], ['f', 'h', 'Nein']],

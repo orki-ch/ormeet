@@ -15,12 +15,15 @@ export function gleich(a, b) {
 const istObjekt = (w) => typeof w === 'object' && w !== null && !Array.isArray(w) && Object.keys(w).length > 0
 const istIdListe = (w) => Array.isArray(w) && w.length > 0 && typeof w[0] === 'object' && w[0] !== null && 'id' in w[0]
 const leerOderFehlt = (w) => w === FEHLT || w === null || w === undefined
+/* fehlt, null, '', [] und {} gelten als gleich leer (kein Konflikt, nur weil eine Seite ein leeres Feld anders führt) */
+const leer = (w) => leerOderFehlt(w) || w === '' || (typeof w === 'object' && Object.keys(w).length === 0)
 const nachId = (liste) => new Map((Array.isArray(liste) ? liste : []).map((e) => [e.id, e]))
 
 export function zusammenfuehren(basis, meins, ihres, pfad = [], konflikte = []) {
   if (gleich(meins, ihres)) return meins
   if (gleich(meins, basis)) return ihres
   if (gleich(ihres, basis)) return meins
+  if (leer(meins) && leer(ihres)) return meins
   if (meins === FEHLT || ihres === FEHLT) {
     konflikte.push(pfad)
     return meins
@@ -58,7 +61,7 @@ export function zusammenfuehren(basis, meins, ihres, pfad = [], konflikte = []) 
     for (const id of reihe) {
       const eintrag = m.get(id) || t.get(id)
       const name = '«' + (eintrag.titel || eintrag.name || eintrag.text || 'Eintrag') + '»'
-      const wert = zusammenfuehren(b.has(id) ? b.get(id) : FEHLT, m.has(id) ? m.get(id) : FEHLT, t.has(id) ? t.get(id) : FEHLT, [...pfad, name], konflikte)
+      const wert = zusammenfuehren(b.has(id) ? b.get(id) : FEHLT, m.has(id) ? m.get(id) : FEHLT, t.has(id) ? t.get(id) : FEHLT, [...pfad, name, '#' + id], konflikte)
       if (wert !== FEHLT) ergebnis.push(wert)
     }
     return ergebnis

@@ -8,6 +8,7 @@ import PersonenInput from './PersonenInput.js'
 import FristFeld from './FristFeld.js'
 import { fristText } from '../stores/sitzungen.js'
 import MenuDropdown from './MenuDropdown.js'
+import { gleichzeitig } from '../stores/sync.js'
 
 // Einträge (Information / Antrag / Pendenz) eines Traktandums oder Unterpunkts.
 // Klick öffnet die Bearbeitung im selben Layout; Typ-Badge und Farbe nur, wenn der Typ nicht von oben vorgegeben ist.
@@ -36,6 +37,7 @@ export default {
     <div>
       <!-- Vorschau und Bearbeitung im selben Layout: Titel und Inhalt werden direkt im Eintrag getippt -->
       <div v-for="e in eigene" :id="e.id" :key="e.id" class="eintrag" :class="[typ ? '' : 'typ-' + e.typ, { editing: aktiv === e.id, klickbar: aktiv !== e.id && bearbeitbar(e) }]" @click.capture="aktiv !== e.id && bearbeitbar(e) && oeffnen(e)" @click="nurLesen && aenderung?.aktiv() && aenderung.oeffnen(e.id, e.titel || TYP_LABELS[e.typ], $event)">
+        <p v-if="gleichzeitig[e.id]" class="gleichzeitig-info">Gleichzeitig gespeichert – deine Änderung gilt.</p>
         <div class="eintrag-zeile">
           <template v-if="aktiv === e.id && istFest(e)">
             <span v-if="!typ" class="badge" :class="TYP_BADGE[e.typ]">{{ TYP_LABELS[e.typ] }}</span>
@@ -107,6 +109,7 @@ export default {
   `,
   data() {
     return {
+      gleichzeitig,
       neuerThemenbereichOffen: false,
       neuerThemenbereich: { name: '', farbe: '#b4c410' },
       TYP_LABELS,

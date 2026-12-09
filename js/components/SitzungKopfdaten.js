@@ -17,7 +17,8 @@ export default {
     nurLesen: { type: Boolean, default: false },
     aufgabenBestimmen: { type: Boolean, default: false },
     anwesend: { type: Array, default: null },
-    genehmigung: { type: Object, default: null }, /* { vorherige, an, bearbeitbar }: letztes Protokoll, das hier noch genehmigt werden kann */
+    genehmigungen: { type: Array, default: () => [] }, /* [{ vorherige, an }]: frühere Protokolle, die hier genehmigt werden können */
+    genehmigungBearbeitbar: { type: Boolean, default: false },
   },
   emits: ['genehmigung', 'platzieren'],
   template: `
@@ -53,9 +54,11 @@ export default {
         <div><span class="label">Ort</span>{{ sitzung.ort || '–' }}</div>
         <div><span class="label">Sitzungsleitung</span>{{ personenText(sitzung.sitzungsleitung) || '–' }}</div>
         <div><span class="label">Protokollführung</span>{{ personenText(sitzung.protokollfuehrung) || '–' }}</div>
-        <div v-if="genehmigung" class="row" @click.stop>
-          <label class="check"><input type="checkbox" :checked="genehmigung.an" :disabled="!genehmigung.bearbeitbar" @change="$emit('genehmigung', $event.target.checked)" /><span>Protokoll vom {{ formatDatum(genehmigung.vorherige.datum) }} genehmigen</span></label>
-          <button v-if="genehmigung.an && genehmigung.bearbeitbar" type="button" class="btn btn-ghost btn-icon" data-tip="Im Ablauf platzieren" @click="$emit('platzieren')">⌖</button>
+        <div v-if="genehmigungen.length" class="stack-sm" @click.stop>
+          <div v-for="g in genehmigungen" :key="g.vorherige.id" class="row">
+            <label class="check"><input type="checkbox" :checked="g.an" :disabled="!genehmigungBearbeitbar" @change="$emit('genehmigung', g.vorherige.id, $event.target.checked)" /><span>Protokoll vom {{ formatDatum(g.vorherige.datum) }} genehmigen</span></label>
+            <button v-if="g.an && genehmigungBearbeitbar" type="button" class="btn btn-ghost btn-icon" data-tip="Im Ablauf platzieren" @click="$emit('platzieren', g.vorherige.id)">⌖</button>
+          </div>
         </div>
         <div class="span-alle"><span class="label">Spezielles / Bemerkungen</span>{{ sitzung.bemerkungen || '–' }}</div>
       </div>

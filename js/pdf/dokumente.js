@@ -1,5 +1,5 @@
 import { ANTRAG_STATUS, PENDENZ_STATUS, PUNKT_TYP, TYP_LABELS, formatDatum, formatDauer, stimmenText, zugewiesenText } from '../utils/labels.js'
-import { fristText } from '../stores/sitzungen.js'
+import { fristText, genehmigungText } from '../stores/sitzungen.js'
 import { allePunkte, dauerSumme, istEintragPunkt, kindTyp, personenText } from '../utils/traktanden.js'
 
 const STYLES = {
@@ -172,6 +172,7 @@ export function vorprotokollDokument({ gremium, sitzung, vorprotokoll, erwartete
   const abwesend = erwartete.filter((m) => !vorprotokoll.anwesendeMitgliederIds.includes(m.id))
 
   const mitDauer = vorprotokoll.traktanden.some((t) => t.dauer)
+  const mitTb = !!gremium.themenbereiche?.length /* ohne Themenbereiche keine Spalte */
   const inhaltVon = (punkt) => {
     const treffer = uebertragenePendenzen.find((p) => p.eintrag.id === punkt.pendenzId)
     return treffer ? [treffer.eintrag.inhalt, fristText(treffer.eintrag, treffer.sitzung).replace(/^bis /, 'Frist: ')].filter(Boolean).join('\n') : ''
@@ -187,7 +188,7 @@ export function vorprotokollDokument({ gremium, sitzung, vorprotokoll, erwartete
         ...unterpunktBloecke(t.untertraktanden, `${t._nr || i + 1}`, kindTyp(t.typ), 1, null, (u) => (inhaltVon(u) ? { text: inhaltVon(u), style: 'klein' } : null), { oben: t.themenbereichId, name: themenbereichName }),
       ],
     },
-    themenbereichName(t.themenbereichId),
+    ...(mitTb ? [themenbereichName(t.themenbereichId)] : []),
     personenText(t.verantwortliche),
     ...(mitDauer ? [formatDauer(t.dauer) || '–'] : []),
   ])
@@ -196,7 +197,7 @@ export function vorprotokollDokument({ gremium, sitzung, vorprotokoll, erwartete
     ...kopfdaten('Vorprotokoll', gremium, sitzung),
     ...anwesenheiten(anwesend, abwesend, vorprotokoll.gaeste, rolleName),
     { text: 'Traktanden', style: 'h2' },
-    tabelle(['Nr', 'Traktandum', 'Themenbereich', 'Person', ...(mitDauer ? ['Dauer'] : [])], traktandenZeilen, ['auto', '*', 'auto', 'auto', ...(mitDauer ? ['auto'] : [])]),
+    tabelle(['Nr', 'Traktandum', ...(mitTb ? ['Themenbereich'] : []), 'Person', ...(mitDauer ? ['Dauer'] : [])], traktandenZeilen, ['auto', '*', ...(mitTb ? ['auto'] : []), 'auto', ...(mitDauer ? ['auto'] : [])]),
     ...(mitDauer ? [{ text: `Geplante Dauer insgesamt: ${formatDauer(dauerSumme(vorprotokoll.traktanden))}`, style: 'klein', margin: [0, 0, 0, 8] }] : []),
     ...(uebertragenePendenzen.length
       ? [{ text: 'Offene Pendenzen aus früheren Sitzungen', style: 'h2' }, pendenzenTabelle(uebertragenePendenzen)]
@@ -206,9 +207,14 @@ export function vorprotokollDokument({ gremium, sitzung, vorprotokoll, erwartete
   ])
 }
 
-export function protokollDokument({ gremium, sitzung, vorprotokoll, protokoll, uebertragenePendenzen, naechsterTermin, themenbereichName, rolleName, vorherige, herkunft }) {
+export function protokollDokument({ gremium, sitzung, vorprotokoll, protokoll, uebertragenePendenzen, naechsterTermin, themenbereichName, rolleName, vorherige, herkunft, genehmigungsPunkte }) {
   const mitglieder = (ids) => gremium.mitglieder.filter((m) => ids.includes(m.id))
-  const eintraegeVon = (traktandumId) => protokoll.eintraege.filter((e) => e.traktandumId === traktandumId).map((e) => eintragBlock(e))
+  // An einem Genehmigungs-Punkt steht der Entscheid zum früheren Protokoll (wie im Protokoll)
+  const genehmigungBlock = (traktandumId) => {
+    const fruehere = genehmigungsPunkte[traktandumId]
+    return fruehere ? [{ text: [{ text: 'Entscheid: ', bold: true }, genehmigungText(protokoll, sitzung, fruehere) || 'Noch kein Entscheid'], margin: [10, 0, 0, 6] }] : []
+  }
+  const eintraegeVon = (traktandumId) => [...genehmigungBlock(traktandumId), ...protokoll.eintraege.filter((e) => e.traktandumId === traktandumId).map((e) => eintragBlock(e))]
 
   // Zusatztraktanden (an der Sitzung hinzugekommen) nach dem Traktandum nachId; Begründung sehr klein
   const zusatzBloecke = (nachId) =>
@@ -255,7 +261,7 @@ export function protokollDokument({ gremium, sitzung, vorprotokoll, protokoll, u
     ...(vorherige
       ? [
           { text: 'Letztes Protokoll', style: 'h2' },
-          { text: `${vorherige.titel || 'Sitzung'} vom ${formatDatum(vorherige.datum)}: ${vorherige.genehmigt ? `genehmigt an der Sitzung vom ${formatDatum(vorherige.genehmigt.datum)}` : 'noch nicht genehmigt'}` },
+          { text: `${vorherige.titel || 'Sitzung'} vom ${formatDatum(vorherige.datum)}: ${vorherige.genehmigt ? `genehmigt an der Sitzung vom ${formatDatum(vorherige.genehmigt.datum)}` : genehmigungText(protokoll, sitzung, vorherige) || 'noch nicht genehmigt'}` },
         ]
       : []),
     { text: 'Traktanden', style: 'h2' },

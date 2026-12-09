@@ -43,7 +43,7 @@ export default {
                 <option v-for="(label, wert) in MODI" :key="wert" :value="wert">{{ label }}</option>
               </select>
               <select v-model="r.art" class="input klein" aria-label="Art" @change="r.id = ''">
-                <option v-for="(label, wert) in ARTEN" :key="wert" :value="wert">{{ label }}</option>
+                <option v-for="(label, wert) in arten" :key="wert" :value="wert">{{ label }}</option>
               </select>
               <select v-model="r.id" class="input klein" aria-label="Auswahl">
                 <option value="" disabled>{{ r.art === 'themenbereich' ? 'Themenbereich wählen …' : r.art === 'person' ? 'Person wählen …' : 'Traktandum wählen …' }}</option>
@@ -52,7 +52,7 @@ export default {
               <button type="button" class="btn btn-ghost btn-icon" title="Regel entfernen" @click="regeln.splice(i, 1)">✕</button>
             </div>
             <p v-if="!regeln.length" class="muted small">Keine Regeln: {{ link ? 'Der Link sieht' : 'Die Person sieht' }} das ganze Dokument.</p>
-            <div><button type="button" class="btn btn-ghost" @click="regeln.push({ modus: 'bearbeiten', art: 'themenbereich', id: '' })">+ Regel</button></div>
+            <div><button type="button" class="btn btn-ghost" @click="regeln.push({ modus: 'bearbeiten', art: Object.keys(arten)[0], id: '' })">+ Regel</button></div>
             <label v-if="!link" class="check small"><input v-model="eigene" type="checkbox" /> Eigenes bearbeiten: Traktanden, wo {{ name }} verantwortlich oder eingetragen ist, und eigene Pendenzen</label>
           </div>
 
@@ -100,6 +100,12 @@ export default {
     }
   },
   computed: {
+    /* Regeln nach Themenbereich nur, wenn das Gremium Themenbereiche hat */
+    arten() {
+      if (this.gremium.themenbereiche?.length || this.regeln.some((r) => r.art === 'themenbereich')) return ARTEN
+      const { themenbereich, ...ohne } = ARTEN
+      return ohne
+    },
     // (i) zu den Stufen und zu den Regeln
     stufenInfo() {
       return [

@@ -2,7 +2,6 @@ import { api } from '../api.js'
 import { gremienStore } from './gremien.js'
 import { sitzungenStore } from './sitzungen.js'
 import { ergaenzeFelder } from './migration.js'
-import { hinweis } from '../utils/dialog.js'
 
 const { reactive, watch } = Vue
 const TYPEN = ['gremien', 'sitzungen', 'vorprotokolle', 'protokolle']
@@ -158,16 +157,16 @@ export async function speichern() {
   sync.status = 'speichert'
   try {
     const gleichzeitig = []
+    const gleichzeitigIds = []
     let zusammengefuehrt = false
     for (const [gremiumId, daten] of Object.entries(aenderungen)) {
       const antwort = await api.anfrage('speichern', gremiumId, daten)
       gleichzeitig.push(...(antwort.gleichzeitig || []))
+      gleichzeitigIds.push(...(antwort.gleichzeitigIds || []))
       zusammengefuehrt ||= !!antwort.zusammengefuehrt
     }
     if (zusammengefuehrt) setTimeout(abgleichen, 0) // zusammengeführten Stand gleich holen
-    if (gleichzeitig.length) {
-      hinweis('Jemand hat gleichzeitig dieselben Stellen geändert. Gespeichert ist deine Änderung:\n\n' + gleichzeitig.map((h) => '– ' + h).join('\n'), 'Gleichzeitig bearbeitet')
-    }
+    if (gleichzeitig.length) gleichzeitigZeigen(gleichzeitigIds.map(konfliktId))
     for (const typ of TYPEN) {
       for (const [id, stand] of Object.entries(neuerStand[typ])) {
         if (stand) zuletzt[typ][id] = stand
@@ -178,7 +177,7 @@ export async function speichern() {
     sync.fehler = ''
     sync.ausstehend = nochmals
   } catch (fehler) {
-    if (fehler.status === 401) return abmelden()
+    if (fehler.status === 401) return zugangUngueltig()
     sync.status = 'fehler'
     sync.fehler = fehler.message
     timer = setTimeout(speichern, 10000) // später erneut versuchen
@@ -198,6 +197,46 @@ export async function gremiumLoeschen(gremiumId) {
   }
 }
 
+// Allgemeiner Link -> eigener Link, unter dem man sich in diesem Browser eingetragen hat
+const EINGETRAGEN_KEY = 'ormeet-eingetragen'
+
+export function eingetragen() {
+  try {
+    return JSON.parse(localStorage.getItem(EINGETRAGEN_KEY) || '{}')
+  } catch {
+    return {}
+  }
+}
+
+export function eintragMerken(allgemein, eigener) {
+  try {
+    const liste = eingetragen()
+    if (eigener) liste[allgemein] = eigener
+    else delete liste[allgemein]
+    localStorage.setItem(EINGETRAGEN_KEY, JSON.stringify(liste))
+  } catch {
+    /* ohne Speicher fragt der allgemeine Link beim nächsten Mal wieder nach dem Namen */
+  }
+}
+
+// Eigener Link gilt nicht mehr (Gast entfernt): zurück zum allgemeinen Link, über den man sich eingetragen hat – er fragt
+// wieder nach dem Namen. Ohne solchen Link: false.
+export function zurueckZumAllgemeinenLink(eigener) {
+  const liste = eingetragen()
+  const allgemein = Object.keys(liste).find((k) => liste[k] === eigener)
+  if (!allgemein) return false
+  eintragMerken(allgemein, null)
+  api.setToken(allgemein)
+  return true
+}
+
+// Anmeldung ungültig: über einen allgemeinen Link eingetragen -> dorthin zurück, sonst abmelden
+function zugangUngueltig() {
+  if (!zurueckZumAllgemeinenLink(api.token)) return abmelden()
+  location.hash = '#/'
+  location.reload()
+}
+
 export function abmelden() {
   clearTimeout(timer)
   if (['benutzer', 'admin'].includes(sync.zugriff?.rolle)) api.anfrage('abmelden', '', {}).catch(() => {}) // Anmeldung auf dem Server löschen
@@ -213,6 +252,25 @@ export function abmelden() {
   location.hash = '#/login'
 }
 
+// Gleichzeitig gespeicherte Stellen (ID -> true): kleiner Hinweis im Element selbst, der nach einigen Sekunden
+// verschwindet. Ohne bekanntes Element (Schlüssel '') erscheint er beim Speicherstand.
+export const gleichzeitig = Vue.reactive({})
+export function gleichzeitigZeigen(ids) {
+  const liste = ids.length ? ids : ['']
+  liste.forEach((id) => (gleichzeitig[id] = true))
+  setTimeout(() => liste.forEach((id) => delete gleichzeitig[id]), 8000)
+}
+
+// IDs eines Konflikt-Pfads (Listeneinträge stehen als «#id» im Pfad)
+export function pfadIds(pfad) {
+  return pfad.filter((teil) => typeof teil === 'string' && teil.startsWith('#')).map((teil) => teil.slice(1))
+}
+
+// Element für den Hinweis: die innerste ID, zu der es auf der Seite ein Element gibt, sonst '' (Hinweis beim Speicherstand)
+export function konfliktId(ids) {
+  return [...ids].reverse().find((id) => document.getElementById(id)) || ''
+}
+
 // Änderungen anderer Benutzer regelmässig abholen
 export async function abgleichen() {
   if (!sync.zugriff || laeuft || sync.ausstehend || document.hidden) return
@@ -223,7 +281,7 @@ export async function abgleichen() {
     uebernehmen(daten.gremien)
     speichern()
   } catch (fehler) {
-    if (fehler.status === 401) abmelden()
+    if (fehler.status === 401) zugangUngueltig()
     if (fehler.gesperrt) {
       // Link inzwischen abgelaufen oder gesperrt
       sync.gesperrt = fehler.gesperrt

@@ -54,6 +54,11 @@ export function allePunkte(traktanden) {
   return traktanden.flatMap((t) => [t, ...alleUnterpunkte(t)])
 }
 
+/* Enthält der Punkt einen Genehmigungs-Punkt? Dann darf er keine Antrags- oder Pendenzliste werden */
+export function enthaeltGenehmigung(punkt) {
+  return alleUnterpunkte(punkt).some((u) => u.genehmigungVon)
+}
+
 /* Punkt aus seiner Liste nehmen und in `ziel` an Stelle `index` einfügen (Index bezieht sich auf die Liste vor dem Entfernen) */
 export function punktVerschieben(traktanden, punktId, ziel, index) {
   const finde = (liste) => {
@@ -195,8 +200,7 @@ export const GRUPPEN = [
 // Darf die Person (Mitglied oder Gast: { id, rolleId?, hatStimmrecht? }) diesen Eintrag bearbeiten?
 export function istBerechtigt(eintrag, person) {
   if (!person) return false
-  if (eintrag.verantwortliche.some((p) => p.id === person.id)) return true
-  return trifftPerson(eintrag.bearbeiter, person)
+  return trifftPerson([...(eintrag.verantwortliche || []), ...(eintrag.bearbeiter || [])], person) /* Zusatztraktanden haben keine */
 }
 
 // Steht die Person in der Liste: direkt, über ihre Rolle (rolle:<id>) oder eine Gruppe (gruppe:…)?

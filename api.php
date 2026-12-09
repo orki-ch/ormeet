@@ -220,9 +220,37 @@ function benutzerByEmail(array $benutzer, $email) {
   return null;
 }
 
-function neuerBenutzer($name, $email) {
+// emailBestaetigt: Die E-Mail eines Kontos ist erst belegt, wenn ein Link an diese Adresse geöffnet wurde (Bestätigung,
+// Passwort zurücksetzen) oder ein Anbieter (SSO) sie liefert. Konten von vor 1.5.28 haben das Feld nicht und gelten als bestätigt.
+function neuerBenutzer($name, $email, $bestaetigt = false) {
   return ['id' => uuid(), 'name' => $name, 'email' => $email, 'passwortHash' => '', 'sso' => [], 'darfGremienAnlegen' => false, 'darfKurzsitzungenAnlegen' => false,
-          'erstelltAm' => date('c'), 'letzteAnmeldung' => '', 'anmeldungen' => []];
+          'erstelltAm' => date('c'), 'letzteAnmeldung' => '', 'anmeldungen' => [], 'emailBestaetigt' => $bestaetigt];
+}
+
+// E-Mail eines Kontos für die Zuordnung über die E-Mail (Kurzsitzungen) – nur, wenn sie bestätigt ist
+function bestaetigteEmail(array $b) {
+  return ($b['emailBestaetigt'] ?? true) ? $b['email'] : '';
+}
+
+// Wer die E-Mail eines unbestätigten Kontos belegt (Passwort zurücksetzen, Anbieter), übernimmt es: Was die Person
+// hinterlassen hat, die es angelegt hat, entfällt – Passwort, Anmeldungen, Anbieter, Kalender-Abo, Mail-Einstellungen
+function kontoUebernehmen(array &$b) {
+  if ($b['emailBestaetigt'] ?? true) return;
+  $b['passwortHash'] = '';
+  $b['anmeldungen'] = [];
+  $b['sso'] = [];
+  unset($b['kalenderKey'], $b['emailCode'], $b['mailsAus'], $b['mitteilungen']);
+  $b['emailBestaetigt'] = true;
+}
+
+// Link zum Bestätigen der E-Mail an das Konto schicken (gilt zwei Tage; höchstens einer pro Viertelstunde)
+function bestaetigungSenden(array &$b) {
+  if (($b['emailBestaetigt'] ?? true) || ($b['emailCode']['gesendet'] ?? 0) > time() - 900) return;
+  $code = bin2hex(random_bytes(24));
+  $b['emailCode'] = ['hash' => hash('sha256', $code), 'bis' => time() + 172800, 'gesendet' => time()];
+  $fehler = mailSenden($b['email'], 'Ormeet: E-Mail bestätigen', "Hallo\n\nBitte bestätige die E-Mail-Adresse deines Ormeet-Kontos über diesen Link (gültig während zwei Tagen):\n\n"
+    . basisUrl() . "#/bestaetigen/$code\n\nÖffne den Link, während du mit dem Konto angemeldet bist. Hast du kein Konto erstellt, kannst du diese Nachricht ignorieren.\n\nOrmeet");
+  if ($fehler) error_log('Ormeet E-Mail bestätigen: ' . $fehler);
 }
 
 function uuid() {
@@ -255,7 +283,7 @@ function superadminZugriff($token) {
     $i = benutzerById($benutzer, $superadmin['benutzerId'] ?? '');
     if ($i === null) return ['rolle' => 'admin'];
     $b = $benutzer[$i];
-    return ['rolle' => 'admin', 'konto' => benutzerOeffentlich($b) + ['benutzerId' => $b['id'], 'gremien' => benutzerGremien($b['id'], $b['email'])]];
+    return ['rolle' => 'admin', 'konto' => benutzerOeffentlich($b) + ['benutzerId' => $b['id'], 'gremien' => benutzerGremien($b['id'], bestaetigteEmail($b))]];
   }
   return null;
 }
@@ -317,7 +345,7 @@ function benutzerOeffentlich(array $b) {
   return ['id' => $b['id'], 'name' => $b['name'], 'email' => $b['email'], 'darfGremienAnlegen' => $b['darfGremienAnlegen'],
           'darfKurzsitzungenAnlegen' => !empty($b['darfKurzsitzungenAnlegen']), 'hatPasswort' => $b['passwortHash'] !== '',
           'sso' => array_keys($b['sso']), 'erstelltAm' => $b['erstelltAm'], 'letzteAnmeldung' => $b['letzteAnmeldung'], 'geraete' => count($b['anmeldungen']), 'mailsAus' => !empty($b['mailsAus']),
-          'mitteilungen' => mitteilungsEinstellungen($b)];
+          'mitteilungen' => mitteilungsEinstellungen($b), 'emailBestaetigt' => $b['emailBestaetigt'] ?? true];
 }
 
 function einstellungenLesen() {
@@ -475,7 +503,7 @@ function eigentuemerKonten($konto) {
     foreach ($b['vorprotokolle'] as $vp) foreach ($vp['gaeste'] as $gast) if (!empty($gast['benutzerId'])) $ids[$gast['benutzerId']] = true;
   }
   $liste = [];
-  foreach (benutzerLesen() as $b) if (isset($ids[$b['id']])) $liste[] = ['id' => $b['id'], 'name' => $b['name'], 'email' => $b['email']];
+  foreach (benutzerLesen() as $b) if (isset($ids[$b['id']])) $liste[] = ['id' => $b['id'], 'name' => $b['name'], 'email' => $b['email'], 'emailBestaetigt' => $b['emailBestaetigt'] ?? true];
   return $liste;
 }
 
@@ -552,6 +580,8 @@ function zusammenfuehren($basis, $meins, $ihres, array $pfad, array &$konflikte)
   if ($meins === $ihres) return $meins;
   if ($meins === $basis) return $ihres;
   if ($ihres === $basis) return $meins;
+  $leer = fn($w) => $w === FEHLT || $w === null || $w === '' || $w === []; /* gleich leer: kein Konflikt */
+  if ($leer($meins) && $leer($ihres)) return $meins;
   if ($meins === FEHLT || $ihres === FEHLT) { // eine Seite hat gelöscht, die andere geändert: meine (neuere) Änderung gilt
     $konflikte[] = $pfad;
     return $meins;
@@ -590,7 +620,7 @@ function zusammenfuehren($basis, $meins, $ihres, array $pfad, array &$konflikte)
     foreach ($reihe as $id) {
       $eintrag = $m[$id] ?? $t[$id];
       $wert = zusammenfuehren($b[$id] ?? FEHLT, $m[$id] ?? FEHLT, $t[$id] ?? FEHLT,
-        array_merge($pfad, ['«' . ($eintrag['titel'] ?? $eintrag['name'] ?? $eintrag['text'] ?? 'Eintrag') . '»']), $konflikte);
+        array_merge($pfad, ['«' . ($eintrag['titel'] ?? $eintrag['name'] ?? $eintrag['text'] ?? 'Eintrag') . '»', '#' . $id]), $konflikte);
       if ($wert !== FEHLT) $ergebnis[] = $wert;
     }
     return $ergebnis;
@@ -618,6 +648,8 @@ function gleichzeitigeAenderungen(array $bundle, array &$aenderungen) {
              'ort' => 'Ort', 'name' => 'Name', 'status' => 'Status', 'anwesende' => 'Anwesenheit', 'anwesendeMitgliederIds' => 'Anwesenheit'];
   $melden = function (array $konflikte, $ort) use (&$hinweise, $felder) {
     foreach ($konflikte as $pfad) {
+      $ids = array_values(array_filter($pfad, fn($teil) => strpos((string) $teil, '#') === 0)); /* Element für den Hinweis im Browser */
+      $GLOBALS['gleichzeitigIds'][] = array_map(fn($teil) => substr($teil, 1), $ids);
       // Nur benannte Einträge («…») und das betroffene Feld zeigen
       $teile = array_values(array_filter($pfad, fn($teil, $i) => strpos((string) $teil, '«') === 0 || ($i === count($pfad) - 1 && isset($felder[$teil])), ARRAY_FILTER_USE_BOTH));
       $teile = array_map(fn($teil) => $felder[$teil] ?? $teil, $teile);
@@ -761,9 +793,8 @@ function personDaten(array $bundle, $personId) {
 // Darf die Person diesen Eintrag (Traktandum / Unterpunkt) bearbeiten?
 // Verantwortlich, oder als Bearbeiter eingetragen: direkt, über die Rolle (rolle:<id>) oder eine Gruppe (gruppe:...)
 function istBerechtigt(array $eintrag, array $person) {
-  foreach ($eintrag['verantwortliche'] ?? [] as $p) if (($p['id'] ?? null) === $person['id']) return true;
   $stimmrecht = $person['hatStimmrecht'] ?? null;
-  foreach ($eintrag['bearbeiter'] ?? [] as $p) {
+  foreach (array_merge($eintrag['verantwortliche'] ?? [], $eintrag['bearbeiter'] ?? []) as $p) {
     $id = $p['id'] ?? null;
     if ($id === $person['id'] || $id === 'gruppe:alle') return true;
     if ($id === 'rolle:' . ($person['rolleId'] ?? '')) return true;
@@ -1963,7 +1994,10 @@ function linkZugriff($token) {
       }
       $gaeste = indexById($vorprotokoll['gaeste']);
       foreach ($vorprotokoll['personenKeys'] ?? [] as $personId => $key) {
-        if (hash_equals($key, $token)) return kontoPflicht($gaeste[$personId] ?? []) ?? gastZugriff($bundle, $vorprotokoll, $gaeste[$personId] ?? personDaten($bundle, $personId), 'person:' . $personId);
+        if (!hash_equals($key, $token)) continue;
+        $person = $gaeste[$personId] ?? personDaten($bundle, $personId);
+        if ($person['name'] === '') return null; /* Gast inzwischen entfernt: Link gilt nicht mehr */
+        return kontoPflicht($gaeste[$personId] ?? []) ?? gastZugriff($bundle, $vorprotokoll, $person, 'person:' . $personId);
       }
       // Frühere Adresse einer zusammengeführten Person: öffnet als die Person, mit der sie zusammengeführt wurde
       foreach ($vorprotokoll['aliasKeys'] ?? [] as $key => $personId) {
@@ -1986,12 +2020,12 @@ function kontoZugriff($token, array $benutzer) {
       if (hash_equals($a['token'], $token)) {
         $superadminKonto = ($b['id'] ?? '') !== '' && (superadminLesen()['benutzerId'] ?? null) === $b['id'];
         if ($superadminKonto && ($_SERVER['HTTP_X_SUPERADMIN_ANSICHT'] ?? '') !== 'aus') {
-          return ['rolle' => 'admin', 'superadminKonto' => true, 'konto' => benutzerOeffentlich($b) + ['benutzerId' => $b['id'], 'gremien' => benutzerGremien($b['id'], $b['email'])]];
+          return ['rolle' => 'admin', 'superadminKonto' => true, 'konto' => benutzerOeffentlich($b) + ['benutzerId' => $b['id'], 'gremien' => benutzerGremien($b['id'], bestaetigteEmail($b))]];
         }
         return ['rolle' => 'benutzer', 'superadminKonto' => $superadminKonto, 'benutzerId' => $b['id'], 'name' => $b['name'], 'email' => $b['email'], 'darfGremienAnlegen' => $b['darfGremienAnlegen'],
                 'darfKurzsitzungenAnlegen' => !empty($b['darfKurzsitzungenAnlegen']),
-                'hatPasswort' => $b['passwortHash'] !== '', 'sso' => array_keys($b['sso']), 'mailsAus' => !empty($b['mailsAus']), 'mitteilungen' => mitteilungsEinstellungen($b),
-                'gremien' => benutzerGremien($b['id'], $b['email'])];
+                'hatPasswort' => $b['passwortHash'] !== '', 'emailBestaetigt' => $b['emailBestaetigt'] ?? true, 'sso' => array_keys($b['sso']), 'mailsAus' => !empty($b['mailsAus']), 'mitteilungen' => mitteilungsEinstellungen($b),
+                'gremien' => benutzerGremien($b['id'], bestaetigteEmail($b))];
       }
     }
   }
@@ -2103,6 +2137,7 @@ function weiterePersonAnlegen(array $zugriff, $benutzerId, $name, $email, array 
     foreach ($bundle['gremium']['mitglieder'] as $m) if (($m['benutzerId'] ?? null) === $benutzerId) return;
     $sitzungId = $zugriff['sitzungId'] ?? null;
     $vpIndex = vorprotokollFuer($bundle, $sitzungId);
+    if (personMitEmail($bundle, $bundle['vorprotokolle'][$vpIndex], $email)) return; /* schon erfasst: keine doppelte Person (link_beitreten schickt den persönlichen Link) */
     $vp = &$bundle['vorprotokolle'][$vpIndex];
     foreach ($vp['gaeste'] as $gast) if (($gast['benutzerId'] ?? null) === $benutzerId) return;
     $gastId = uuid();
@@ -2144,6 +2179,7 @@ if ($aktion === 'registrieren') {
   if (!$zugriff || (!$allgemein && !in_array($zugriff['rolle'], ['person', 'admin'], true))) antwort(['fehler' => 'Ein Konto kann nur über einen persönlichen oder allgemeinen Link erstellt werden'], 403);
   $email = trim($eingabe['email'] ?? '');
   $name = trim($eingabe['name'] ?? '');
+  if (strlen($name) > 200) antwort(['fehler' => 'Der Name ist zu lang'], 400);
   $passwort = $eingabe['passwort'] ?? '';
   if (!filter_var($email, FILTER_VALIDATE_EMAIL)) antwort(['fehler' => 'Bitte eine gültige E-Mail-Adresse angeben'], 400);
   if ($name === '') antwort(['fehler' => 'Bitte einen Namen angeben'], 400);
@@ -2151,8 +2187,9 @@ if ($aktion === 'registrieren') {
   if ($zugriff['rolle'] !== 'admin' && empty($eingabe['einwilligung'])) antwort(['fehler' => 'Bitte bestätige, dass deine Angaben verwendet werden dürfen'], 400);
   $benutzer = benutzerLesen();
   if (benutzerByEmail($benutzer, $email) !== null) antwort(['fehler' => 'Mit dieser E-Mail gibt es schon ein Konto – bitte anmelden'], 409);
-  $neu = neuerBenutzer($name, $email);
+  $neu = neuerBenutzer($name, $email, $zugriff['rolle'] === 'admin'); // vom Superadmin angelegt: E-Mail gilt als bestätigt
   if ($zugriff['rolle'] !== 'admin') $neu['einwilligung'] = date('c');
+  bestaetigungSenden($neu);
   $neu['passwortHash'] = password_hash($passwort, PASSWORD_DEFAULT);
   $benutzer[] = $neu;
   linkVerknuepfen($zugriff, $neu['id'], $name, $email, array_map('strval', (array) ($eingabe['namen'] ?? [])));
@@ -2201,6 +2238,7 @@ if ($aktion === 'passwort_zuruecksetzen') {
   foreach ($benutzer as $k => $b) if (isset($b['passwortReset']) && hash_equals($b['passwortReset']['hash'], $hash) && $b['passwortReset']['bis'] >= time()) $i = $k;
   if ($i === null) fehlversuch('Dieser Link ist abgelaufen oder wurde schon verwendet – bitte einen neuen anfordern');
   if (strlen($passwort) < 8) antwort(['fehler' => 'Das Passwort braucht mindestens 8 Zeichen'], 400);
+  kontoUebernehmen($benutzer[$i]); // der Link kam an diese Adresse: belegt die E-Mail
   $benutzer[$i]['passwortHash'] = password_hash($passwort, PASSWORD_DEFAULT);
   unset($benutzer[$i]['passwortReset']);
   $benutzer[$i]['anmeldungen'] = [];
@@ -2362,7 +2400,7 @@ function cronLauf() {
       if ($einst['rhythmus'] === 'woechentlich' && (int) $jetzt->format('N') !== $einst['wochentag']) continue;
     }
     $neu = [];
-    foreach (benutzerGremien($b['id'], $b['email']) as $g) {
+    foreach (benutzerGremien($b['id'], bestaetigteEmail($b)) as $g) {
       $bundle = $bundles[$g['gremiumId']] ?? null;
       if (!$bundle) continue;
       linkGaesteMerken($bundle);
@@ -2619,6 +2657,8 @@ if ($aktion === 'sso_callback') {
   $info = empty($tokenDaten['access_token']) ? null : json_decode(holen($basis . $anbieter['userinfo'], null, ['Authorization: Bearer ' . $tokenDaten['access_token']]) ?? '', true);
   $nurVerknuepft = !empty($anbieter['nurVerknuepft']);
   if (empty($info['sub']) || (!$nurVerknuepft && empty($info['email']))) { $fehlerSeite('Der Anbieter hat keine Benutzerdaten geliefert'); exit; }
+  $bestaetigt = $info['email_verified'] ?? true; // meldet der Anbieter die Adresse als unbestätigt, gilt sie nicht als belegt
+  $emailBelegt = $bestaetigt !== false && $bestaetigt !== 'false';
 
   $benutzer = benutzerLesen();
   $i = null;
@@ -2651,16 +2691,22 @@ if ($aktion === 'sso_callback') {
     }
     $email = trim($person['email'] ?? '');
     if ($email !== '' && benutzerByEmail($benutzer, $email) !== null) {
-      $fehlerSeite("Zu {$email} gibt es schon ein Ormeet-Konto. Melde dich damit an und verknüpfe {$anbieter['name']} unter «Mein Konto».");
+      $fehlerSeite("Zu {$email} gibt es schon ein Ormeet-Konto. Melde dich damit an (oder setze über «Passwort vergessen» ein neues Passwort) und verknüpfe {$anbieter['name']} unter «Mein Konto».");
       exit;
     }
-    $benutzer[] = neuerBenutzer(trim($person['name']), $email);
+    $benutzer[] = neuerBenutzer(trim($person['name']), $email); // E-Mail aus Ormeet: erst über den Link bestätigt
     $i = count($benutzer) - 1;
+    bestaetigungSenden($benutzer[$i]);
   }
-  if ($i === null) $i = benutzerByEmail($benutzer, $info['email']); // gleiche E-Mail: bestehendes Konto verknüpfen
+  if ($i === null) {
+    $i = benutzerByEmail($benutzer, $info['email']); // gleiche E-Mail: bestehendes Konto verknüpfen – nur, wenn der Anbieter die Adresse bestätigt hat
+    if ($i !== null && !$emailBelegt) { $fehlerSeite("Zu {$info['email']} gibt es schon ein Ormeet-Konto. Melde dich damit an (oder setze über «Passwort vergessen» ein neues Passwort) und verknüpfe {$anbieter['name']} unter «Mein Konto»."); exit; }
+    if ($i !== null) kontoUebernehmen($benutzer[$i]); // unbestätigtes Konto: der Anbieter belegt die Adresse
+  }
   if ($i === null) {
     $name = trim($info['name'] ?? trim(($info['given_name'] ?? '') . ' ' . ($info['family_name'] ?? ''))) ?: ($info['preferred_username'] ?? $info['email']);
-    $benutzer[] = neuerBenutzer($name, $info['email']);
+    $benutzer[] = neuerBenutzer($name, $info['email'], $emailBelegt);
+    bestaetigungSenden($benutzer[count($benutzer) - 1]);
     $i = count($benutzer) - 1;
   }
   $benutzer[$i]['sso'][$state['anbieter']] = $info['sub'];
@@ -2680,7 +2726,7 @@ if ($aktion === 'ical' && !$zugriff && $token !== '') {
     $basis = basisUrl();
     $link = fn($pfad) => $basis . '#' . $pfad;
     $events = '';
-    foreach (benutzerGremien($b['id'], $b['email']) as $g) {
+    foreach (benutzerGremien($b['id'], bestaetigteEmail($b)) as $g) {
       if (empty($g['personId'])) continue;
       $bundle = lesen(dateiVon($g['gremiumId']));
       if ($bundle) $events .= icalEreignisse($bundle, $g['personId'], $link, $g['rolle'] === 'gast' ? $g['sitzungId'] : null);
@@ -3061,7 +3107,7 @@ if ($aktion === 'speichern') {
   flock($handle, LOCK_UN);
   fclose($handle);
   anhaengeAufraeumen($gremiumId, $bundle);
-  antwort(['ok' => true, 'gleichzeitig' => $gleichzeitig, 'zusammengefuehrt' => !empty($GLOBALS['zusammengefuehrt'])]);
+  antwort(['ok' => true, 'gleichzeitig' => $gleichzeitig, 'gleichzeitigIds' => $GLOBALS['gleichzeitigIds'] ?? [], 'zusammengefuehrt' => !empty($GLOBALS['zusammengefuehrt'])]);
 }
 
 // --- Updates (nur Superadmin) -----------------------------------
@@ -3205,6 +3251,35 @@ if ($aktion === 'abmelden') {
   antwort(['ok' => true]);
 }
 
+// Link aus der Bestätigungs-Mail: gilt nur, wenn das Konto selbst angemeldet ist – sonst bestätigte ein Klick der echten
+// Inhaberin der Adresse das Konto eines anderen, der sie bloss eingetragen hat
+if ($aktion === 'email_bestaetigen') {
+  $eigenesKonto = $konto ?? ($zugriff['konto'] ?? null);
+  if (!$eigenesKonto) antwort(['fehler' => 'Bitte melde dich zuerst mit dem Konto an'], 403);
+  anmeldeSperrePruefen();
+  $hash = hash('sha256', (string) ($eingabe['code'] ?? ''));
+  $benutzer = benutzerLesen();
+  $i = benutzerById($benutzer, $eigenesKonto['benutzerId']);
+  $code = $i === null ? null : ($benutzer[$i]['emailCode'] ?? null);
+  if (!$code || !hash_equals($code['hash'], $hash) || $code['bis'] < time()) fehlversuch('Dieser Link ist abgelaufen, gehört zu einem anderen Konto oder wurde schon verwendet – unter «Mein Konto» kannst du einen neuen anfordern');
+  unset($benutzer[$i]['emailCode']);
+  $benutzer[$i]['emailBestaetigt'] = true;
+  benutzerSchreiben($benutzer);
+  antwort(['ok' => true]);
+}
+
+// E-Mail des eigenen Kontos bestätigen lassen: Link erneut senden
+if ($aktion === 'email_bestaetigung_senden') {
+  $eigenesKonto = $konto ?? ($zugriff['konto'] ?? null); // auch das mit dem Superadmin verknüpfte Konto
+  if (!$eigenesKonto) antwort(['fehler' => 'Kein Konto angemeldet'], 403);
+  $benutzer = benutzerLesen();
+  $i = benutzerById($benutzer, $eigenesKonto['benutzerId']);
+  if ($i === null) antwort(['fehler' => 'Konto nicht gefunden'], 404);
+  bestaetigungSenden($benutzer[$i]);
+  benutzerSchreiben($benutzer);
+  antwort(['ok' => true]);
+}
+
 if ($aktion === 'konto_aendern') {
   $eigenesKonto = $konto ?? ($istSuperadmin ? ($zugriff['konto'] ?? null) : null); // Superadmin: das mit ihm verknüpfte Konto
   if (!$eigenesKonto) antwort(['fehler' => 'Kein Konto angemeldet'], 403);
@@ -3273,23 +3348,47 @@ function personMitEmail(array $bundle, array $vp, $email) {
 // gleich (verrät nicht, ob es die Adresse gibt); höchstens eine Mail pro Adresse und Viertelstunde.
 if ($aktion === 'link_zusenden') {
   if ($rolle !== 'link' && !($rolle === 'freigabe' && !isset($zugriff['personId']))) antwort(['fehler' => 'Nur über einen allgemeinen Link'], 403);
-  $email = strtolower(trim((string) ($eingabe['email'] ?? '')));
+  persoenlichenLinkZusenden($zugriff, (string) ($eingabe['email'] ?? ''));
+  antwort(['ok' => true]);
+}
+
+// Persönlichen Link der Person mit dieser E-Mail (Mitglied oder Gast der Sitzung des allgemeinen Links) an ihre
+// hinterlegte Adresse schicken – höchstens eine Mail pro Adresse und Viertelstunde
+function persoenlichenLinkZusenden(array $link, $email) {
+  $email = strtolower(trim($email));
   $basis = basisUrl();
-  $mail = bundleAendern($zugriff['gremiumId'], function (array &$bundle) use ($zugriff, $email, $basis) {
-    $vp = $bundle['vorprotokolle'][vorprotokollFuer($bundle, $zugriff['sitzungId'])];
+  $mail = bundleAendern($link['gremiumId'], function (array &$bundle) use ($link, $email, $basis) {
+    $vp = $bundle['vorprotokolle'][vorprotokollFuer($bundle, $link['sitzungId'])];
     $p = personMitEmail($bundle, $vp, $email);
-    if (!$p || !empty($p['gesperrt']) || fuerSitzungGesperrt(sitzungVon($bundle, $zugriff['sitzungId']) ?? [], $p['id'])) return null;
+    if (!$p || !empty($p['gesperrt']) || fuerSitzungGesperrt(sitzungVon($bundle, $link['sitzungId']) ?? [], $p['id'])) return null;
     if (($bundle['linkZugesandt'][$email] ?? 0) > time() - 900) return null;
-    $link = einladungLink($bundle, $vp, $p['id'], $basis);
-    if ($link === '') return null;
+    $persoenlich = einladungLink($bundle, $vp, $p['id'], $basis);
+    if ($persoenlich === '') return null;
     $bundle['linkZugesandt'] = array_filter($bundle['linkZugesandt'] ?? [], fn($zeit) => $zeit > time() - 900);
     $bundle['linkZugesandt'][$email] = time();
-    $s = sitzungVon($bundle, $zugriff['sitzungId']);
-    return [$p['email'], "Hallo {$p['name']}\n\nHier ist dein persönlicher Link für «{$bundle['gremium']['name']}»:\n$link\n\n"
+    $s = sitzungVon($bundle, $link['sitzungId']);
+    return [$p['email'], "Hallo {$p['name']}\n\nHier ist dein persönlicher Link für «{$bundle['gremium']['name']}»:\n$persoenlich\n\n"
       . 'Du hast ihn über den allgemeinen Link der Sitzung «' . ($s['titel'] ?? '' ?: 'Sitzung') . "» angefordert. Warst du das nicht, kannst du diese E-Mail ignorieren.\n"];
   });
   if ($mail) mailSenden($mail[0], 'Ormeet: dein persönlicher Link', $mail[1]);
-  antwort(['ok' => true]);
+}
+
+// Angemeldetes Konto öffnet einen allgemeinen Link: Es tritt mit Name und E-Mail des Kontos bei, ohne Abfrage (bleibt
+// angemeldet). Ist es hier schon dabei, geht es direkt weiter. Ist die E-Mail des Kontos hier bei einer Person ohne Konto
+// erfasst, wird nichts verknüpft – die E-Mail eines Kontos ist nicht bestätigt –, sondern deren persönlicher Link geht an
+// diese Adresse. Passwortgeschützte, abgelaufene oder gesperrte Links: Fehler, der Browser öffnet den Link wie bisher.
+if ($aktion === 'link_beitreten') {
+  if ($rolle !== 'benutzer') antwort(['fehler' => 'Nur mit einem Konto'], 403);
+  $link = linkZugriff((string) ($eingabe['key'] ?? ''));
+  if (!$link || !($link['rolle'] === 'link' || ($link['rolle'] === 'freigabe' && !isset($link['personId'])))) antwort(['fehler' => 'Kein allgemeiner Link'], 400);
+  $status = bundleAendern($link['gremiumId'], function (array &$bundle) use ($link, $zugriff) {
+    $vp = $bundle['vorprotokolle'][vorprotokollFuer($bundle, $link['sitzungId'])];
+    foreach (array_merge($bundle['gremium']['mitglieder'], $vp['gaeste']) as $p) if (($p['benutzerId'] ?? null) === $zugriff['benutzerId']) return 'dabei';
+    return personMitEmail($bundle, $vp, $zugriff['email']) ? 'erfasst' : 'neu';
+  });
+  if ($status === 'neu') weiterePersonAnlegen($link, $zugriff['benutzerId'], $zugriff['name'], $zugriff['email'], []);
+  if ($status === 'erfasst') persoenlichenLinkZusenden($link, $zugriff['email']);
+  antwort(['status' => $status, 'gremiumId' => $link['gremiumId'], 'sitzungId' => $link['sitzungId']]);
 }
 
 // Wer eine Sitzung verwaltet: Superadmin / Eigentümer, Gremium-Zugang mit Bearbeitungsrecht, Sitzungsleitung und Protokollführung

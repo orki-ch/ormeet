@@ -1,4 +1,4 @@
-import { sync, abmelden } from './stores/sync.js'
+import { gleichzeitig, sync, abmelden } from './stores/sync.js'
 import { api, appStand, superadminAnsicht } from './api.js'
 import { bestaetigen } from './utils/dialog.js'
 import { updateStand, updatePruefen } from './stores/updates.js'
@@ -110,7 +110,7 @@ export default {
     // Allgemeiner Link ohne feste Person (Freigabe-Link des Vorprotokolls oder zusätzlicher Link)
     allgemeinerLink() {
       const zugriff = sync.zugriff
-      return zugriff?.rolle === 'link' || (zugriff?.rolle === 'freigabe' && !zugriff.personId)
+      return this.$route.path !== '/login' && (zugriff?.rolle === 'link' || (zugriff?.rolle === 'freigabe' && !zugriff.personId))
     },
     // Über einen allgemeinen Link eingetragen, noch ohne Konto
     kontoEinladen() {
@@ -135,7 +135,7 @@ export default {
     statusText() {
       if (sync.status === 'fehler') return `Fehler beim Speichern: ${sync.fehler}`
       if (sync.ausstehend || sync.status === 'speichert') return 'Speichert …'
-      return 'Gespeichert'
+      return gleichzeitig[''] ? 'Gespeichert · gleichzeitig bearbeitet, deine Änderung gilt' : 'Gespeichert'
     },
     statusKlasse() {
       if (sync.status === 'fehler') return 'err'

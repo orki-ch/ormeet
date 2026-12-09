@@ -1,5 +1,6 @@
 import EintragListe from './EintragListe.js'
 import MenuDropdown from './MenuDropdown.js'
+import { gleichzeitig } from '../stores/sync.js'
 import { bestaetigen } from '../utils/dialog.js'
 
 // Zusatztraktanden: Haupttraktanden, die erst an der Sitzung dazukamen (bewusste Abweichung vom Vorprotokoll).
@@ -21,6 +22,7 @@ export default {
   emits: ['aktiv'],
   template: `
     <section v-for="z in liste" :id="z.id" :key="z.id" class="card" :class="{ bearbeitbar: voll }">
+      <p v-if="gleichzeitig[z.id]" class="gleichzeitig-info">Gleichzeitig gespeichert – deine Änderung gilt.</p>
       <div :class="{ 'zusatz-kopf': voll && aktivId !== z.id }" @click="voll && aktivId !== z.id && $emit('aktiv', z.id)">
         <div class="traktandum-kopf">
           <span class="badge gelb">Zusatztraktandum</span>
@@ -58,6 +60,9 @@ export default {
     </section>
   `,
   computed: {
+    gleichzeitig() {
+      return gleichzeitig
+    },
     liste() {
       return this.protokoll.zusatztraktanden.filter((z) => z.nachId === this.nachId)
     },
