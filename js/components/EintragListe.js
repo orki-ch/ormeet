@@ -49,6 +49,9 @@ export default {
             <input v-model.trim="e.titel" class="nahtlos titel grow" placeholder="Titel" />
             <span v-if="aenderung?.anzahl(e.id)" class="aenderung-marke" title="Offene Änderungsanträge zu diesem Eintrag">✎ {{ aenderung.anzahl(e.id) }}</span>
             <span class="werkzeuge">
+              <MenuDropdown v-if="e.typ !== 'pendenz'" :text="'Zuständig: ' + (zugewiesenText(e) || '–')" panel>
+                <label class="stack-xs"><span class="label">Zuständig</span><PersonenInput v-model="e.zustaendig" :personen="zuweisAuswahl" placeholder="Personen, Rollen oder Gruppen" /></label>
+              </MenuDropdown>
               <ThemenbereichSelect v-model="e.themenbereichId" :themenbereiche="gremium.themenbereiche" class="btn-pille" />
               <MenuDropdown>
                 <button v-if="gremium.themenbereiche.length" class="menu-item" @click="neuerThemenbereichOffen = !neuerThemenbereichOffen">Neuen Themenbereich anlegen</button>
@@ -95,7 +98,6 @@ export default {
             <PersonenInput v-model="e.zugewiesen" :personen="zuweisAuswahl" class="w-lg klein" placeholder="Zugewiesen an – Personen, Rollen oder Gruppen" />
             <FristFeld v-model="e.faelligBis" />
           </template>
-          <PersonenInput v-if="e.typ !== 'pendenz'" v-model="e.zustaendig" :personen="zuweisAuswahl" class="w-lg klein" placeholder="Zuständig – Personen, Rollen oder Gruppen" />
           <button class="btn ml-auto" @click="schliessen">Fertig</button>
         </div>
       </div>
@@ -109,6 +111,7 @@ export default {
       neuerThemenbereich: { name: '', farbe: '#b4c410' },
       TYP_LABELS,
       TYP_BADGE,
+      zugewiesenText,
       ANTRAG_STATUS,
       PENDENZ_STATUS,
     }

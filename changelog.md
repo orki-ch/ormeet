@@ -1,5 +1,8 @@
 # Änderungsverlauf
 
+## 1.5.24
+- Die Zuständigkeit bei Einträgen steht jetzt oben rechts in einer Auswahl, wie bei Traktanden und Unterpunkten.
+
 ## 1.5.23
 - Zu jedem Eintrag kannst du jetzt eintragen, wer zuständig ist – Personen, Rollen oder Gruppen, wie bei Traktanden und Pendenzen. Die Zuständigkeit erscheint im Protokoll und im PDF.
 - Hat ein Gremium keine Themenbereiche, wird die Auswahl im Vorprotokoll und im Protokoll nicht mehr angezeigt.
