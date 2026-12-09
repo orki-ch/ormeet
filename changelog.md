@@ -1,5 +1,8 @@
 # Änderungsverlauf
 
+## 1.5.25
+- Behoben: Das Protokoll öffnete sich nicht, wenn im Vorprotokoll keine Genehmigung festgelegt und kein früheres Protokoll vorhanden war.
+
 ## 1.5.24
 - Die Zuständigkeit bei Einträgen steht jetzt oben rechts in einer Auswahl, wie bei Traktanden und Unterpunkten.
 
