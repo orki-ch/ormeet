@@ -158,9 +158,9 @@ export default {
       return this.protokoll.eintraege.filter((e) => e.traktandumId === traktandumId)
     },
     meta(e) {
-      if (e.typ === 'antrag') return [ANTRAG_STATUS[e.antragStatus], stimmenText(e)].filter(Boolean).join(' · ')
+      if (e.typ === 'antrag') return [ANTRAG_STATUS[e.antragStatus], stimmenText(e), zugewiesenText(e)].filter(Boolean).join(' · ')
       if (e.typ === 'pendenz') return [PENDENZ_STATUS[e.pendenzStatus], zugewiesenText(e), fristText(e)].filter(Boolean).join(' · ')
-      return ''
+      return zugewiesenText(e)
     },
   },
 }

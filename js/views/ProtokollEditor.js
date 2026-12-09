@@ -2,7 +2,7 @@ import { AUFGABEN, gremienStore } from '../stores/gremien.js'
 import { sitzungenStore } from '../stores/sitzungen.js'
 import { sync, speichern as serverSpeichern } from '../stores/sync.js'
 import { EINZELRECHTE, aktuellePerson, darfAenderungEntscheiden, darfAenderungStellen, darfAufgabenBestimmen, darfEigene, darfStarten, einzelrecht, istGenehmigt, istIndividuell, linksSichtbar, verwaltetSitzung, vollzugriff, rolleIm, zurueckZu, zuschnittSicht } from '../utils/rechte.js'
-import { allePunkte, dauerSumme, istEintragPunkt, istBerechtigt, kindTyp, personenText, wirksamerTyp } from '../utils/traktanden.js'
+import { allePunkte, titelPfad, dauerSumme, istEintragPunkt, istBerechtigt, kindTyp, personenText, wirksamerTyp } from '../utils/traktanden.js'
 import { PENDENZ_STATUS, SITZUNG_STATUS, SITZUNG_STATUS_KLASSE, PUNKT_TYP, TYP_BADGE, formatDatum, formatDauer, sitzungStatus } from '../utils/labels.js'
 import { springeZu } from '../utils/springen.js'
 import EintragListe from '../components/EintragListe.js'
@@ -43,7 +43,7 @@ export default {
             <h1 class="title">{{ sitzung.titel || 'Sitzung' }}</h1>
             <p v-if="linkKopiert" class="small text-ok mt-1">Verfolger-Link kopiert – wer ihn öffnet, sieht das Protokoll live (nur lesen).</p>
             <p v-else-if="genehmigt" class="small text-ok mt-1">Genehmigt an der Sitzung vom {{ formatDatum(sitzung.genehmigt.datum) }} – dieses Protokoll kann nicht mehr bearbeitet werden.</p>
-            <p v-else-if="darfStellen" class="muted small mt-1">Abgeschlossen – eine Änderung beantragst du per Klick auf den betreffenden Punkt.</p>
+            <p v-else-if="darfStellen" class="muted small mt-1">Abgeschlossen – eine Änderung beantragst du per Klick auf den betreffenden Punkt.<span v-if="genehmigungAngesetzt"> Die Genehmigung ist an der Sitzung vom {{ formatDatum(genehmigungAngesetzt.datum) }} angesetzt – danach sind keine Änderungsanträge mehr möglich.</span></p>
             <p v-else-if="sitzung.status === 'abgeschlossen'" class="small muted mt-1">Die Sitzung ist abgeschlossen und kann von niemandem bearbeitet werden. Zum Ändern zuerst über ⋯ wieder öffnen.</p>
             <p v-else-if="person && !voll && !eigene" class="muted small mt-1">Dieses Protokoll ist für dich nur zum Lesen freigegeben.</p>
             <p v-else-if="person && !voll" class="muted small mt-1">Bereiche mit farbigem Rahmen kannst du bearbeiten; alles andere ist nur lesbar.</p>
@@ -104,7 +104,8 @@ export default {
             <span v-if="vorherige.genehmigt" class="muted"> an der Sitzung vom {{ formatDatum(vorherige.genehmigt.datum) }}</span>
           </span>
           <router-link :to="'/sitzung/' + vorherige.id + '/protokoll'" class="btn btn-ghost">Protokoll öffnen</router-link>
-          <button v-if="voll && !vorherige.genehmigt" class="btn btn-primary" @click="genehmigen">Protokoll genehmigen</button>
+          <span v-if="!vorherige.genehmigt && genehmigungPfad" class="small muted">Wird bei «{{ genehmigungPfad }}» behandelt</span>
+          <button v-if="voll && !vorherige.genehmigt && !genehmigungPunktId" class="btn btn-primary" @click="genehmigen">Protokoll genehmigen</button>
         </div>
         <p v-if="!vorherige.genehmigt" class="muted small mt-2">Genehmigt heisst: Das Protokoll wird eingefroren und kann von niemandem mehr geändert werden – nur der Stand der Pendenzen wird weiter nachgeführt. Aufheben lässt sich das nur, indem diese Sitzung gelöscht wird.</p>
       </section>
@@ -136,6 +137,11 @@ export default {
           <Anhaenge v-if="t.anhaenge" :liste="t.anhaenge" :gremium-id="gremium.id" class="eingerueckt" />
 
           <div class="eingerueckt mt-2 stack-sm">
+            <p v-if="genehmigungPunktId === t.id && vorherige && !vorherige.genehmigt" class="pendenz-uebertragen">
+              <span class="badge gelb" style="margin-right: 0.25rem">Genehmigung</span>
+              Protokoll vom {{ formatDatum(vorherige.datum) }}
+              <button v-if="voll" class="btn btn-primary" style="margin-left: 0.5rem" @click="genehmigen">Protokoll genehmigen</button>
+            </p>
             <!-- Übertragene Pendenz aus früherer Sitzung (Status wird am Original aktualisiert) -->
             <PendenzUebertragen v-if="uebertragene[t.pendenzId]" :eintrag="uebertragene[t.pendenzId].eintrag" :sitzung="uebertragene[t.pendenzId].sitzung" :personen="zuweisAuswahl" :darf="darfTraktandum(t)" />
 
@@ -150,6 +156,11 @@ export default {
 
             <Unterpunkte :liste="t.untertraktanden" :nummer="t._nr || String(i + 1)" :eltern-typ="kindTyp(t.typ)" :geerbt="darfTraktandum(t)" :pruefen="darfEigenen" :themenbereiche="gremium.themenbereiche" :themenbereich-oben="t.themenbereichId" im-protokoll>
               <template #default="{ u, typ, darf, tb }">
+                <p v-if="genehmigungPunktId === u.id && vorherige && !vorherige.genehmigt" class="pendenz-uebertragen mt-1">
+                  <span class="badge gelb" style="margin-right: 0.25rem">Genehmigung</span>
+                  Protokoll vom {{ formatDatum(vorherige.datum) }}
+                  <button v-if="voll" class="btn btn-primary" style="margin-left: 0.5rem" @click="genehmigen">Protokoll genehmigen</button>
+                </p>
                 <!-- Übernommene Pendenzen und vertagte Anträge stehen seit 1.4.09 dort, wo sie zuletzt waren – auch als Unterpunkt -->
                 <PendenzUebertragen v-if="uebertragene[u.pendenzId]" class="mt-1" :eintrag="uebertragene[u.pendenzId].eintrag" :sitzung="uebertragene[u.pendenzId].sitzung" :personen="zuweisAuswahl" :darf="darf" />
                 <p v-if="uebertrageneAntraege[u.antragId]" class="pendenz-uebertragen mt-1">
@@ -379,6 +390,18 @@ export default {
     },
     genehmigt() {
       return istGenehmigt(this.sitzung)
+    },
+    /* Im Vorprotokoll festgelegter Punkt, bei dem das letzte Protokoll genehmigt wird */
+    genehmigungPunktId() {
+      const festgelegt = this.vorprotokollDokument?.genehmigung
+      return festgelegt?.sitzungId === this.vorherige?.id && allePunkte(this.traktanden).some((p) => p.id === festgelegt.punktId) ? festgelegt.punktId : ''
+    },
+    genehmigungAngesetzt() {
+      const vp = sitzungenStore.state.vorprotokolle.find((v) => v.genehmigung?.sitzungId === this.sitzungId)
+      return vp ? sitzungenStore.sitzungById(vp.sitzungId) : null
+    },
+    genehmigungPfad() {
+      return this.genehmigungPunktId ? titelPfad(this.traktanden, this.genehmigungPunktId).join(' › ') : ''
     },
     vorherige() {
       return sitzungenStore.vorherigeSitzung(this.sitzungId)

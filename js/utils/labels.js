@@ -42,9 +42,9 @@ export const TRAKTANDUM_TYP = {
   pendenzen: 'Pendenzen – jeder Unterpunkt ist eine Pendenz',
 }
 
-// Zuweisung einer Pendenz als Text (Personen, Rollen oder Gruppen)
+// Zuweisung einer Pendenz bzw. Zuständigkeit eines Eintrags als Text (Personen, Rollen oder Gruppen)
 export function zugewiesenText(eintrag) {
-  return (eintrag.zugewiesen || []).map((p) => p.name).join(', ')
+  return (eintrag.zugewiesen || eintrag.zustaendig || []).map((p) => p.name).join(', ')
 }
 
 // Minuten -> «20 Min.» / «1 h 15 Min.»

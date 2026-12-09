@@ -1,5 +1,10 @@
 # Änderungsverlauf
 
+## 1.5.23
+- Zu jedem Eintrag kannst du jetzt eintragen, wer zuständig ist – Personen, Rollen oder Gruppen, wie bei Traktanden und Pendenzen. Die Zuständigkeit erscheint im Protokoll und im PDF.
+- Hat ein Gremium keine Themenbereiche, wird die Auswahl im Vorprotokoll und im Protokoll nicht mehr angezeigt.
+- Im Vorprotokoll legst du fest, ob das Protokoll der letzten Sitzung noch genehmigt werden muss und bei welchem Traktandum oder Unterpunkt. Im Protokoll erscheint die Genehmigung dort. Mit der Genehmigung sind keine Änderungsanträge zum letzten Protokoll mehr möglich.
+
 ## 1.5.22
 - Eine abgeschlossene Sitzung kann von niemandem mehr bearbeitet werden – auch nicht mit Vollzugriff. Wer sie ändern will, öffnet sie zuerst wieder (⋯ → Sitzung wieder öffnen). Pendenzen lassen sich weiterhin nachführen, Änderungsanträge bleiben möglich. Auch löschen lässt sie sich erst nach dem Wiederöffnen.
 

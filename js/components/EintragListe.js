@@ -51,7 +51,7 @@ export default {
             <span class="werkzeuge">
               <ThemenbereichSelect v-model="e.themenbereichId" :themenbereiche="gremium.themenbereiche" class="btn-pille" />
               <MenuDropdown>
-                <button class="menu-item" @click="neuerThemenbereichOffen = !neuerThemenbereichOffen">Neuen Themenbereich anlegen</button>
+                <button v-if="gremium.themenbereiche.length" class="menu-item" @click="neuerThemenbereichOffen = !neuerThemenbereichOffen">Neuen Themenbereich anlegen</button>
                 <button class="menu-item menu-item-danger" @click="eintraege.splice(eintraege.indexOf(e), 1); aktiv = null">Eintrag löschen</button>
               </MenuDropdown>
             </span>
@@ -95,6 +95,7 @@ export default {
             <PersonenInput v-model="e.zugewiesen" :personen="zuweisAuswahl" class="w-lg klein" placeholder="Zugewiesen an – Personen, Rollen oder Gruppen" />
             <FristFeld v-model="e.faelligBis" />
           </template>
+          <PersonenInput v-if="e.typ !== 'pendenz'" v-model="e.zustaendig" :personen="zuweisAuswahl" class="w-lg klein" placeholder="Zuständig – Personen, Rollen oder Gruppen" />
           <button class="btn ml-auto" @click="schliessen">Fertig</button>
         </div>
       </div>
@@ -150,11 +151,11 @@ export default {
       return e.antragStatus === 'angenommen' || e.antragStatus === 'abgelehnt'
     },
     meta(e) {
-      if (e.typ === 'antrag') return [ANTRAG_STATUS[e.antragStatus], stimmenText(e)].filter(Boolean).join(' · ')
+      if (e.typ === 'antrag') return [ANTRAG_STATUS[e.antragStatus], stimmenText(e), zugewiesenText(e)].filter(Boolean).join(' · ')
       if (e.typ === 'pendenz') {
         return [PENDENZ_STATUS[e.pendenzStatus], zugewiesenText(e), fristText(e)].filter(Boolean).join(' · ')
       }
-      return ''
+      return zugewiesenText(e)
     },
     // Vorgegebener Typ gilt auch für ältere Einträge, sobald sie bearbeitet werden – ausser für Anträge
     // (ein vertagter Antrag kann unter einem Punkt mit anderem Typ stehen und bleibt ein Antrag)
@@ -163,6 +164,7 @@ export default {
         e.typ = this.typ
         this.typGeaendert(e)
       }
+      e.zustaendig ??= []
       this.aktiv = e.id
       this.$nextTick(() => document.getElementById(e.id)?.querySelector('.nahtlos')?.focus())
     },

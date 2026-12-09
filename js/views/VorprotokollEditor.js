@@ -4,6 +4,7 @@ import { sync, recht } from '../stores/sync.js'
 import { EINZELRECHTE, aktuellePerson, darfAenderungStellen, darfAufgabenBestimmen, darfEinladen, darfStarten, darfEigene, eigeneKennung, einzelrecht, istIndividuell, linksSichtbar, verwaltetSitzung, vollzugriff, rolleIm, zurueckZu, zuschnittSicht } from '../utils/rechte.js'
 import { neuerKey } from '../utils/keys.js'
 import { formatDatum } from '../utils/labels.js'
+import { allePunkte, titelPfad } from '../utils/traktanden.js'
 import { springeZu } from '../utils/springen.js'
 import GaesteListe from '../components/GaesteListe.js'
 import MenuDropdown from '../components/MenuDropdown.js'
@@ -78,6 +79,23 @@ export default {
           </div>
         </section>
 
+        <section v-if="vorherigeOffen" class="card" :class="{ bearbeitbar: voll && !gesperrt }">
+          <h2 class="card-title">Letztes Protokoll genehmigen</h2>
+          <p class="small">Protokoll «{{ vorherigeOffen.titel || 'Sitzung' }}» vom {{ formatDatum(vorherigeOffen.datum) }}</p>
+          <label class="check mt-1">
+            <input type="checkbox" :checked="!!vorprotokoll.genehmigung" :disabled="!voll || gesperrt" @change="genehmigungSetzen($event.target.checked)" />
+            <span>Muss an dieser Sitzung noch genehmigt werden</span>
+          </label>
+          <label v-if="vorprotokoll.genehmigung" class="mt-2" style="display: block">
+            <span class="small muted">Wird behandelt bei</span>
+            <select v-model="vorprotokoll.genehmigung.punktId" class="input" :disabled="!voll || gesperrt">
+              <option value="">– Traktandum oder Unterpunkt wählen –</option>
+              <option v-for="p in punktAuswahl" :key="p.id" :value="p.id">{{ p.text }}</option>
+            </select>
+          </label>
+          <p class="muted small mt-2">Mit der Genehmigung an dieser Sitzung sind keine Änderungsanträge zum letzten Protokoll mehr möglich.</p>
+        </section>
+
         <section class="card">
           <h2 class="card-title">Gäste</h2>
           <GaesteListe :gaeste="vorprotokoll.gaeste" :nur-lesen="!voll && !darfEinzeln('gaeste')" :rechte="rechteSetzen ? (gast) => (rechteFuer = gast.id) : null" :individuell="hatIndividuell" :link-kopieren="(gast) => personenLink(gast.id) && linkKopieren(gast.id)" :hat-link="(gast) => !!personenLink(gast.id)" :status="(gast) => einladungSymbol(gremium.id, sitzung.id, gast.id)" />
@@ -125,6 +143,13 @@ export default {
     },
     // Sobald ein Protokoll existiert, steht das Vorprotokoll fest (formell: die Traktandenliste ist verschickt und die
     // Sitzung hat begonnen) – bearbeitbar wird es erst wieder, wenn das Protokoll entfernt wird
+    vorherigeOffen() {
+      const vorherige = sitzungenStore.vorherigeSitzung(this.sitzung.id)
+      return vorherige && !vorherige.genehmigt ? vorherige : null
+    },
+    punktAuswahl() {
+      return allePunkte(this.vorprotokoll.traktanden).map((p) => ({ id: p.id, text: (titelPfad(this.vorprotokoll.traktanden, p.id) || []).join(' › ') || 'Ohne Titel' }))
+    },
     gesperrt() {
       return !!sitzungenStore.protokollVonSitzung(this.sitzung.id)
     },
@@ -219,6 +244,9 @@ export default {
     if (this.vorprotokoll && this.voll) sitzungenStore.uebernimmPendenzen(this.vorprotokoll.id)
   },
   methods: {
+    genehmigungSetzen(an) {
+      this.vorprotokoll.genehmigung = an ? { sitzungId: this.vorherigeOffen.id, punktId: '' } : null
+    },
     formatDatum,
     einladungSymbol,
     hatAbgesagt,

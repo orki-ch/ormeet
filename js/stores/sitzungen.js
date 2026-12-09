@@ -226,6 +226,7 @@ export const sitzungenStore = {
       personenKeys: {}, // persönliche Freigabe-Links für Gäste: { [gastId]: key }
       aliasKeys: {}, // frühere Links zusammengeführter Personen: { [key]: personId }
       gaeste: [],
+      genehmigung: null, // { sitzungId, punktId }: Protokoll einer früheren Sitzung, das an dieser Sitzung genehmigt wird, und der Punkt, bei dem es behandelt wird
       // Aus der Terminfindung entfernte Personen sind entschuldigt
       anwesendeMitgliederIds: kurz ? [] : gremienStore.erwarteteMitglieder(gremium.id).map((m) => m.id).filter((id) => !sitzung.terminfindung?.entfernt?.includes(id)),
       traktanden: (vorlage?.traktanden || []).map(kopiereTraktandum),

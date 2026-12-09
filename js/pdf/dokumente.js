@@ -132,6 +132,8 @@ function eintragBlock(eintrag, label = TYP_LABELS[eintrag.typ]) {
     status = [PENDENZ_STATUS[eintrag.pendenzStatus], zugewiesenText(eintrag), fristText(eintrag)]
       .filter(Boolean)
       .join(' · ')
+  } else if (eintrag.zustaendig?.length) {
+    status = `Zuständig: ${zugewiesenText(eintrag)}`
   }
   return {
     margin: [10, 0, 0, 6],
