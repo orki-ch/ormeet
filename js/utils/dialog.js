@@ -86,7 +86,10 @@ export function eingabe(nachricht, { titel = 'Eingabe', typ = 'text', platzhalte
       onContentReady() {
         const feld = this.$content.find('.dialog-eingabe')
         feld.trigger('focus')
-        feld.on('keydown', (e) => e.key === 'Enter' && this.$$ok.trigger('click'))
+        /* Kein Rückgabewert: jQuery wertet «false» als «Taste blockieren» – sonst kommt im Feld kein Zeichen an */
+        feld.on('keydown', (e) => {
+          if (e.key === 'Enter') this.$$ok.trigger('click')
+        })
       },
       buttons: {
         abbrechen: { text: 'Abbrechen', action: () => fertig(null) },

@@ -8,7 +8,8 @@ import { ANTRAG_STATUS, PENDENZ_STATUS, TYP_BADGE, TYP_LABELS, formatDatum, stim
 export default {
   name: 'GremiumSuche',
   props: {
-    gremiumId: { type: String, required: true },
+    gremiumId: { type: String, default: '' },
+    gremiumIds: { type: Array, default: null }, /* Übersicht eines Kontos: über alle seine Gremien suchen */
   },
   template: `
     <section class="card suche">
@@ -17,7 +18,7 @@ export default {
         <p v-if="!treffer.length" class="muted small mt-2">Nichts gefunden zu «{{ begriff }}».</p>
         <div v-else class="zeilen mt-2" style="--spalten: auto auto 1fr auto">
           <router-link v-for="t in treffer" :key="t.id" :to="t.pfad" class="zeile treffer">
-            <span class="nowrap muted">{{ formatDatum(t.sitzung.datum) }}</span>
+            <span class="nowrap muted">{{ formatDatum(t.sitzung.datum) }}<span v-if="gremiumIds" class="leise small"> · {{ gremiumName(t.sitzung) }}</span></span>
             <span><span class="badge" :class="t.badge">{{ t.art }}</span></span>
             <span><strong>{{ t.titel }}</strong><span v-if="t.text" class="muted"> – {{ t.text }}</span></span>
             <span class="nowrap leise small">{{ t.meta }}</span>
@@ -31,12 +32,14 @@ export default {
     return { begriff: '', MAX: 50 }
   },
   computed: {
-    gremium() {
-      return gremienStore.byId(this.gremiumId)
+    ids() {
+      return this.gremiumIds || [this.gremiumId]
     },
     // Neueste Sitzung zuerst
     sitzungen() {
-      return [...sitzungenStore.sitzungenVonGremium(this.gremiumId), ...sitzungenStore.kurzsitzungen(this.gremiumId)].sort((a, b) => (b.datum || '9999').localeCompare(a.datum || '9999'))
+      return this.ids
+        .flatMap((id) => [...sitzungenStore.sitzungenVonGremium(id), ...sitzungenStore.kurzsitzungen(id)])
+        .sort((a, b) => (b.datum || '9999').localeCompare(a.datum || '9999'))
     },
     treffer() {
       const woerter = this.begriff.toLowerCase().split(/\s+/).filter(Boolean)
@@ -53,7 +56,7 @@ export default {
         }
         const vorprotokoll = sitzungenStore.vorprotokollVonSitzung(sitzung.id)
         vorprotokoll?.traktanden.forEach((t, i) => {
-          if (passt(t.titel, t.notiz)) treffer.push({ id: t.id, sitzung, art: 'Traktandum', badge: 'brand', titel: `${i + 1}. ${t.titel}`, text: t.notiz, meta: this.themenbereich(t.themenbereichId), pfad: this.sitzungPfad(sitzung, t.id) })
+          if (passt(t.titel, t.notiz)) treffer.push({ id: t.id, sitzung, art: 'Traktandum', badge: 'brand', titel: `${i + 1}. ${t.titel}`, text: t.notiz, meta: this.themenbereich(sitzung, t.themenbereichId), pfad: this.sitzungPfad(sitzung, t.id) })
           const unterpunkte = (liste, nummer) =>
             liste.forEach((u, j) => {
               if (passt(u.titel, u.notiz)) treffer.push({ id: u.id, sitzung, art: 'Unterpunkt', badge: 'brand', titel: `${nummer}.${j + 1} ${u.titel}`, text: u.notiz, meta: `Traktandum ${t.titel}`, pfad: this.sitzungPfad(sitzung, u.id) })
@@ -81,8 +84,11 @@ export default {
       const path = '/sitzung/' + sitzung.id + (protokoll ? '/protokoll' : '/vorprotokoll')
       return zu ? { path, query: { zu } } : path
     },
-    themenbereich(id) {
-      return this.gremium.themenbereiche.find((tb) => tb.id === id)?.name || ''
+    themenbereich(sitzung, id) {
+      return gremienStore.byId(sitzung.gremiumId)?.themenbereiche.find((tb) => tb.id === id)?.name || ''
+    },
+    gremiumName(sitzung) {
+      return gremienStore.byId(sitzung.gremiumId)?.name || ''
     },
     status(e) {
       if (e.typ === 'antrag') return ['Beschluss: ' + (ANTRAG_STATUS[e.antragStatus] || ''), stimmenText(e)].filter(Boolean).join(' · ')

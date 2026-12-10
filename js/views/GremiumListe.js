@@ -1,8 +1,10 @@
 import { gremienStore } from '../stores/gremien.js'
-import { sitzungenStore } from '../stores/sitzungen.js'
+import { fristText, sitzungenStore } from '../stores/sitzungen.js'
 import { sync } from '../stores/sync.js'
 import { rolleIm } from '../utils/rechte.js'
-import { formatDatum } from '../utils/labels.js'
+import { PENDENZ_STATUS, formatDatum } from '../utils/labels.js'
+import { istZugewiesen } from '../utils/traktanden.js'
+import GremiumSuche from '../components/GremiumSuche.js'
 import { gastPfad } from '../router.js'
 import KalenderAbo from '../components/KalenderAbo.js'
 import KurzsitzungDialog from '../components/KurzsitzungDialog.js'
@@ -12,7 +14,7 @@ import KurzsitzungenListe from '../components/KurzsitzungenListe.js'
 // ihm verknüpfte Konto – genau wie ein Konto sie sieht (sein Superadmin-Zugriff spielt dort keine Rolle).
 export default {
   name: 'GremiumListe',
-  components: { KalenderAbo, KurzsitzungDialog, KurzsitzungenListe },
+  components: { GremiumSuche, KalenderAbo, KurzsitzungDialog, KurzsitzungenListe },
   props: {
     persoenlich: { type: Boolean, default: false },
   },
@@ -22,6 +24,39 @@ export default {
         <h1 class="title">{{ konto ? 'Meine Gremien' : 'Gremien' }}</h1>
         <p v-if="konto" class="muted small mt-1">Ein Gremium öffnet deine Übersicht; was du verwalten darfst, findest du dort in den Reitern daneben.</p>
       </header>
+
+      <!-- Konto: Suche über alle Gremien, je Gremium die nächste Sitzung und die eigenen offenen Pendenzen -->
+      <template v-if="konto && konto.gremien.length">
+        <GremiumSuche :gremium-ids="suchGremien" />
+        <div class="grid-2" style="gap: 2rem">
+          <section class="card">
+            <h2 class="card-title">Nächste Sitzungen</h2>
+            <p v-if="!naechsteSitzungen.length" class="muted small">Keine geplanten Sitzungen.</p>
+            <div v-else class="liste">
+              <router-link v-for="s in naechsteSitzungen" :key="s.id" :to="gastPfad({ sitzungId: s.id })" class="liste-zeile">
+                <span class="nowrap"><strong>{{ formatDatum(s.datum) }}</strong><span class="leise">&nbsp;{{ s.zeit }}</span></span>
+                <span class="grow">{{ s.titel || 'Sitzung' }}<span v-if="s.ort" class="leise"> · {{ s.ort }}</span></span>
+                <span class="leise small">{{ gremiumName(s) }}</span>
+              </router-link>
+            </div>
+          </section>
+          <section class="card">
+            <h2 class="card-title">Meine offenen Pendenzen</h2>
+            <p v-if="!pendenzen.length" class="muted small">Keine offenen Pendenzen.</p>
+            <div v-else class="liste">
+              <div v-for="{ eintrag, sitzung } in pendenzen" :key="eintrag.id" class="liste-zeile">
+                <span class="grow">
+                  <router-link :to="{ path: '/sitzung/' + sitzung.id + '/protokoll', query: { zu: eintrag.id } }"><strong>{{ eintrag.titel }}</strong></router-link>
+                  <span class="leise small"> · {{ [gremiumName(sitzung), fristText(eintrag, sitzung)].filter(Boolean).join(' · ') }}</span>
+                </span>
+                <select v-model="eintrag.pendenzStatus" class="input w-sm" aria-label="Status der Pendenz" @change="geaendert[eintrag.id] = true">
+                  <option v-for="(label, wert) in PENDENZ_STATUS" :key="wert" :value="wert">{{ label }}</option>
+                </select>
+              </div>
+            </div>
+          </section>
+        </div>
+      </template>
 
       <form v-if="darfAnlegen" class="card row" @submit.prevent="erstellen">
         <input v-model.trim="name" class="input grow" placeholder="Name (z. B. OK Camp)" required />
@@ -66,7 +101,7 @@ export default {
     </div>
   `,
   data() {
-    return { name: '', beschreibung: '', dialog: false }
+    return { name: '', beschreibung: '', dialog: false, PENDENZ_STATUS, geaendert: {} }
   },
   computed: {
     // Konto, dessen Übersicht gezeigt wird (eigenes Konto bzw. das mit dem Superadmin verknüpfte)
@@ -82,6 +117,30 @@ export default {
       const ids = this.konto && new Set(this.konto.gremien.map((g) => g.gremiumId))
       return sitzungenStore.kurzsitzungen().filter((s) => gremienStore.byId(s.gremiumId)?.kurz && (!ids || ids.has(s.gremiumId)))
     },
+    /* Alle Gremien des Kontos (auch Kurzsitzungen und Sitzungen als Gast) für die Suche */
+    suchGremien() {
+      return [...new Set(this.konto.gremien.map((g) => g.gremiumId))]
+    },
+    /* Je Gremium die nächste Sitzung ab heute, die früheste zuerst */
+    naechsteSitzungen() {
+      const heute = new Date().toLocaleDateString('sv')
+      return this.gremien
+        .map((g) => sitzungenStore.sitzungenVonGremium(g.id).find((s) => s.datum && s.datum >= heute))
+        .filter(Boolean)
+        .sort((a, b) => a.datum.localeCompare(b.datum) || (a.zeit || '').localeCompare(b.zeit || ''))
+    },
+    /* Offene Pendenzen, die der eigenen Person zugewiesen sind (direkt, über Rolle oder Gruppe), über alle Gremien.
+       Hier eben auf «Erfüllt» gesetzte bleiben stehen, bis die Seite verlassen wird (Fehlklick zurücknehmen). */
+    pendenzen() {
+      return this.konto.gremien
+        .filter((g) => g.personId && g.rolle !== 'gast')
+        .flatMap((g) => {
+          const person = gremienStore.byId(g.gremiumId)?.mitglieder.find((m) => m.id === g.personId)
+          if (!person) return []
+          return sitzungenStore.eintraegeVonGremium(g.gremiumId).filter(({ eintrag }) => eintrag.typ === 'pendenz' && (eintrag.pendenzStatus !== 'erfuellt' || this.geaendert[eintrag.id]) && istZugewiesen(eintrag, person))
+        })
+        .sort((a, b) => (b.sitzung.datum || '').localeCompare(a.sitzung.datum || ''))
+    },
     gastSitzungen() {
       return (this.konto?.gremien || []).filter((g) => g.rolle === 'gast')
     },
@@ -94,6 +153,11 @@ export default {
   },
   methods: {
     gastPfad,
+    fristText,
+    formatDatum,
+    gremiumName(sitzung) {
+      return gremienStore.byId(sitzung.gremiumId)?.name || ''
+    },
     titel(gast) {
       const sitzung = sitzungenStore.sitzungById(gast.sitzungId)
       return (sitzung?.titel || 'Sitzung') + (sitzung?.datum ? ' · ' + formatDatum(sitzung.datum) : ' · Termin wird gesucht')

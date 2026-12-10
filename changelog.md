@@ -1,6 +1,10 @@
 # Änderungsverlauf
 
-## 1.5.29
+## 1.5.31
+- Behoben: In Eingabefenstern wie «Passwort setzen» (Benutzer & Links) liess sich nichts eintippen.
+- «Meine Gremien» zeigt oben ein Suchfeld über alle deine Gremien, je Gremium die nächste Sitzung und deine offenen Pendenzen aus allen Gremien. Den Status einer Pendenz änderst du direkt dort.
+
+## 1.5.30
 - Im laufenden Protokoll lassen sich Anträge und Pendenzen wieder bearbeiten und hinzufügen: Titel und Text sind änderbar, und mit «+ Antrag» bzw. «+ Pendenz» kommen neue dazu – auch bei Punkten vom Typ «Anträge» und «Pendenzen».
 - Anträge und Pendenzen ohne Inhalt (im Vorprotokoll nur ein Titel) erscheinen im Protokoll nicht mehr als leerer Eintrag mit «Offen»; dort steht stattdessen der Knopf zum Hinzufügen. Solche leeren Einträge in laufenden Protokollen verschwinden beim nächsten Öffnen.
 
