@@ -117,14 +117,20 @@ export default {
       <KurzsitzungDialog v-if="kurzDialog" :gremium-id="gremium.id" @schliessen="kurzDialog = false" />
 
       <section class="card">
-        <h2 class="card-title">Meine Pendenzen</h2>
-        <p v-if="!pendenzen.length" class="muted small">Keine offenen Pendenzen.</p>
+        <div class="card-head">
+          <h2 class="card-title">Meine Pendenzen</h2>
+          <span class="schalter">
+            <button type="button" :class="{ aktiv: !pendenzenErledigt }" @click="pendenzenErledigt = false">Offen</button>
+            <button type="button" :class="{ aktiv: pendenzenErledigt }" @click="pendenzenErledigt = true">Erledigt</button>
+          </span>
+        </div>
+        <p v-if="!pendenzen.length" class="muted small">{{ pendenzenErledigt ? 'Keine erledigten Pendenzen.' : 'Keine offenen Pendenzen.' }}</p>
         <div v-else class="zeilen" style="--spalten: 1fr auto auto auto">
           <div v-for="{ eintrag, sitzung } in pendenzen" :key="eintrag.id" class="zeile">
             <span><strong>{{ eintrag.titel }}</strong><p v-if="eintrag.inhalt" class="muted">{{ eintrag.inhalt }}</p></span>
             <span class="nowrap muted">aus Sitzung {{ formatDatum(sitzung.datum) }}</span>
             <span class="nowrap">{{ fristText(eintrag, sitzung) }}</span>
-            <select v-model="eintrag.pendenzStatus" class="input w-sm" :title="'Status: ' + PENDENZ_STATUS[eintrag.pendenzStatus]">
+            <select v-model="eintrag.pendenzStatus" class="input w-sm" :title="'Status: ' + PENDENZ_STATUS[eintrag.pendenzStatus]" @change="geaendert[eintrag.id] = true">
               <option v-for="(label, wert) in PENDENZ_STATUS" :key="wert" :value="wert">{{ label }}</option>
             </select>
           </div>
@@ -154,6 +160,8 @@ export default {
       SITZUNG_STATUS_KLASSE,
       PENDENZ_STATUS,
       PENDENZ_STATUS_KLASSE,
+      pendenzenErledigt: false,
+      geaendert: {},
     }
   },
   computed: {
@@ -199,18 +207,23 @@ export default {
     terminfindungen() {
       return this.sitzungen.filter((s) => s.terminfindung?.status === 'offen')
     },
+    /* Pillen-Tabs Offen / Erledigt; eben geänderte bleiben bis zum Tabwechsel stehen, damit sie nicht unter der Hand verschwinden */
     pendenzen() {
       return sitzungenStore
         .eintraegeVonGremium(this.gremium.id)
-        .filter(({ eintrag }) => eintrag.typ === 'pendenz' && istZugewiesen(eintrag, this.person))
-        .sort((a, b) => (a.eintrag.pendenzStatus === 'erfuellt') - (b.eintrag.pendenzStatus === 'erfuellt') || (b.sitzung.datum || '').localeCompare(a.sitzung.datum || ''))
+        .filter(({ eintrag }) => eintrag.typ === 'pendenz' && istZugewiesen(eintrag, this.person) && ((eintrag.pendenzStatus === 'erfuellt') === this.pendenzenErledigt || this.geaendert[eintrag.id]))
+        .sort((a, b) => (b.sitzung.datum || '').localeCompare(a.sitzung.datum || ''))
     },
   },
   watch: {
+    pendenzenErledigt() {
+      this.geaendert = {}
+    },
     aktivesGremiumId: {
       immediate: true,
       handler(id) {
         if (this.konto && id) localStorage.setItem(AKTIV_KEY, id)
+        this.geaendert = {}
       },
     },
   },

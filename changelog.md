@@ -1,5 +1,8 @@
 # Änderungsverlauf
 
+## 1.5.32
+- In der Übersicht eines Gremiums zeigt «Meine Pendenzen» zuerst nur die offenen. Die erledigten stehen unter der Pille «Erledigt».
+
 ## 1.5.31
 - Behoben: In Eingabefenstern wie «Passwort setzen» (Benutzer & Links) liess sich nichts eintippen.
 - «Meine Gremien» zeigt oben ein Suchfeld über alle deine Gremien, je Gremium die nächste Sitzung und deine offenen Pendenzen aus allen Gremien. Den Status einer Pendenz änderst du direkt dort.
