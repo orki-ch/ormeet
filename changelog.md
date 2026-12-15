@@ -1,5 +1,8 @@
 # Änderungsverlauf
 
+## 1.5.33
+- «Meine Gremien»: «Nächste Sitzungen» und «Meine offenen Pendenzen» stehen jetzt unter der Gremienliste und sehen aus wie die Sitzungs- und Pendenzenlisten in einem Gremium.
+
 ## 1.5.32
 - In der Übersicht eines Gremiums zeigt «Meine Pendenzen» zuerst nur die offenen. Die erledigten stehen unter der Pille «Erledigt».
 

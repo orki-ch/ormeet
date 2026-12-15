@@ -2,7 +2,7 @@ import { gremienStore } from '../stores/gremien.js'
 import { fristText, sitzungenStore } from '../stores/sitzungen.js'
 import { sync } from '../stores/sync.js'
 import { rolleIm } from '../utils/rechte.js'
-import { PENDENZ_STATUS, formatDatum } from '../utils/labels.js'
+import { PENDENZ_STATUS, SITZUNG_STATUS, SITZUNG_STATUS_KLASSE, formatDatum, sitzungStatus } from '../utils/labels.js'
 import { istZugewiesen } from '../utils/traktanden.js'
 import GremiumSuche from '../components/GremiumSuche.js'
 import { gastPfad } from '../router.js'
@@ -25,38 +25,8 @@ export default {
         <p v-if="konto" class="muted small mt-1">Ein Gremium öffnet deine Übersicht; was du verwalten darfst, findest du dort in den Reitern daneben.</p>
       </header>
 
-      <!-- Konto: Suche über alle Gremien, je Gremium die nächste Sitzung und die eigenen offenen Pendenzen -->
-      <template v-if="konto && konto.gremien.length">
-        <GremiumSuche :gremium-ids="suchGremien" />
-        <div class="grid-2" style="gap: 2rem">
-          <section class="card">
-            <h2 class="card-title">Nächste Sitzungen</h2>
-            <p v-if="!naechsteSitzungen.length" class="muted small">Keine geplanten Sitzungen.</p>
-            <div v-else class="liste">
-              <router-link v-for="s in naechsteSitzungen" :key="s.id" :to="gastPfad({ sitzungId: s.id })" class="liste-zeile">
-                <span class="nowrap"><strong>{{ formatDatum(s.datum) }}</strong><span class="leise">&nbsp;{{ s.zeit }}</span></span>
-                <span class="grow">{{ s.titel || 'Sitzung' }}<span v-if="s.ort" class="leise"> · {{ s.ort }}</span></span>
-                <span class="leise small">{{ gremiumName(s) }}</span>
-              </router-link>
-            </div>
-          </section>
-          <section class="card">
-            <h2 class="card-title">Meine offenen Pendenzen</h2>
-            <p v-if="!pendenzen.length" class="muted small">Keine offenen Pendenzen.</p>
-            <div v-else class="liste">
-              <div v-for="{ eintrag, sitzung } in pendenzen" :key="eintrag.id" class="liste-zeile">
-                <span class="grow">
-                  <router-link :to="{ path: '/sitzung/' + sitzung.id + '/protokoll', query: { zu: eintrag.id } }"><strong>{{ eintrag.titel }}</strong></router-link>
-                  <span class="leise small"> · {{ [gremiumName(sitzung), fristText(eintrag, sitzung)].filter(Boolean).join(' · ') }}</span>
-                </span>
-                <select v-model="eintrag.pendenzStatus" class="input w-sm" aria-label="Status der Pendenz" @change="geaendert[eintrag.id] = true">
-                  <option v-for="(label, wert) in PENDENZ_STATUS" :key="wert" :value="wert">{{ label }}</option>
-                </select>
-              </div>
-            </div>
-          </section>
-        </div>
-      </template>
+      <!-- Konto: Suche über alle Gremien; je Gremium die nächste Sitzung und die eigenen offenen Pendenzen stehen unter der Gremienliste -->
+      <GremiumSuche v-if="konto && konto.gremien.length" :gremium-ids="suchGremien" />
 
       <form v-if="darfAnlegen" class="card row" @submit.prevent="erstellen">
         <input v-model.trim="name" class="input grow" placeholder="Name (z. B. OK Camp)" required />
@@ -73,6 +43,39 @@ export default {
           <p class="leise small mt-2">{{ g.mitglieder.length }} Mitglieder · {{ anzahlSitzungen(g.id) }} Sitzungen<span v-if="konto"> · {{ rolleText(g) }}</span></p>
         </router-link>
       </div>
+
+      <template v-if="konto && konto.gremien.length">
+        <section class="card">
+          <h2 class="card-title">Nächste Sitzungen</h2>
+          <p v-if="!naechsteSitzungen.length" class="muted small">Keine geplanten Sitzungen.</p>
+          <div v-else class="zeilen" style="--spalten: auto 2fr auto 1fr auto">
+            <div v-for="s in naechsteSitzungen" :key="s.id" class="zeile">
+              <span class="nowrap"><strong>{{ formatDatum(s.datum) }}</strong><span class="leise">&nbsp;{{ s.zeit }}</span></span>
+              <span>{{ s.titel || 'Sitzung' }}<span v-if="s.ort" class="leise"> · {{ s.ort }}</span></span>
+              <span><span class="badge" :class="SITZUNG_STATUS_KLASSE[sitzungStatus(s)]">{{ SITZUNG_STATUS[sitzungStatus(s)] }}</span></span>
+              <span class="leise">{{ gremiumName(s) }}</span>
+              <div class="aktionen">
+                <router-link :to="gastPfad({ sitzungId: s.id })" class="btn btn-ghost">{{ s.terminfindung?.status === 'offen' ? 'Terminfindung' : 'Vorprotokoll' }}</router-link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="card-title">Meine offenen Pendenzen</h2>
+          <p v-if="!pendenzen.length" class="muted small">Keine offenen Pendenzen.</p>
+          <div v-else class="zeilen" style="--spalten: 1fr auto auto auto">
+            <div v-for="{ eintrag, sitzung } in pendenzen" :key="eintrag.id" class="zeile">
+              <span><strong>{{ eintrag.titel }}</strong><p v-if="eintrag.inhalt" class="muted">{{ eintrag.inhalt }}</p></span>
+              <router-link :to="{ path: '/sitzung/' + sitzung.id + '/protokoll', query: { zu: eintrag.id } }" class="nowrap muted">{{ gremiumName(sitzung) }} · Sitzung {{ formatDatum(sitzung.datum) }}</router-link>
+              <span class="nowrap">{{ fristText(eintrag, sitzung) }}</span>
+              <select v-model="eintrag.pendenzStatus" class="input w-sm" aria-label="Status der Pendenz" @change="geaendert[eintrag.id] = true">
+                <option v-for="(label, wert) in PENDENZ_STATUS" :key="wert" :value="wert">{{ label }}</option>
+              </select>
+            </div>
+          </div>
+        </section>
+      </template>
 
       <!-- Als weitere Person (über einen allgemeinen Link mit Konto) bei einzelnen Sitzungen dabei -->
       <section v-if="gastSitzungen.length" class="card">
@@ -101,7 +104,7 @@ export default {
     </div>
   `,
   data() {
-    return { name: '', beschreibung: '', dialog: false, PENDENZ_STATUS, geaendert: {} }
+    return { name: '', beschreibung: '', dialog: false, PENDENZ_STATUS, SITZUNG_STATUS, SITZUNG_STATUS_KLASSE, geaendert: {} }
   },
   computed: {
     // Konto, dessen Übersicht gezeigt wird (eigenes Konto bzw. das mit dem Superadmin verknüpfte)
@@ -155,6 +158,7 @@ export default {
     gastPfad,
     fristText,
     formatDatum,
+    sitzungStatus,
     gremiumName(sitzung) {
       return gremienStore.byId(sitzung.gremiumId)?.name || ''
     },
