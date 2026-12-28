@@ -1,5 +1,8 @@
 # Änderungsverlauf
 
+## 1.5.35
+- Kleine Korrektur im Änderungsverlauf.
+
 ## 1.5.34
 - Sicherheit: Links und Absender in E-Mails (Passwort vergessen, E-Mail bestätigen, persönlicher Link, Einladungen) kommen nicht mehr aus der Adresse, die eine Anfrage mitschickt, sondern aus der Adresse, über die der Superadmin Ormeet aufruft. Nach dem Update bitte einmal als Superadmin Ormeet öffnen.
 - Sicherheit: Absender- und Empfänger-Adressen werden vor dem Versand streng geprüft. Eine ungültige Absender-Adresse lässt sich in den Einstellungen nicht mehr speichern.
