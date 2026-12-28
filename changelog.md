@@ -1,5 +1,9 @@
 # Änderungsverlauf
 
+## 1.5.34
+- Sicherheit: Links und Absender in E-Mails (Passwort vergessen, E-Mail bestätigen, persönlicher Link, Einladungen) kommen nicht mehr aus der Adresse, die eine Anfrage mitschickt, sondern aus der Adresse, über die der Superadmin Ormeet aufruft. Nach dem Update bitte einmal als Superadmin Ormeet öffnen.
+- Sicherheit: Absender- und Empfänger-Adressen werden vor dem Versand streng geprüft (Sicherheitsmeldung GHSA-8w5p-3fr7-83xp). Eine ungültige Absender-Adresse lässt sich in den Einstellungen nicht mehr speichern.
+
 ## 1.5.33
 - «Meine Gremien»: «Nächste Sitzungen» und «Meine offenen Pendenzen» stehen jetzt unter der Gremienliste und sehen aus wie die Sitzungs- und Pendenzenlisten in einem Gremium.
 

@@ -249,7 +249,7 @@ function bestaetigungSenden(array &$b) {
   $code = bin2hex(random_bytes(24));
   $b['emailCode'] = ['hash' => hash('sha256', $code), 'bis' => time() + 172800, 'gesendet' => time()];
   $fehler = mailSenden($b['email'], 'Ormeet: E-Mail bestätigen', "Hallo\n\nBitte bestätige die E-Mail-Adresse deines Ormeet-Kontos über diesen Link (gültig während zwei Tagen):\n\n"
-    . basisUrl() . "#/bestaetigen/$code\n\nÖffne den Link, während du mit dem Konto angemeldet bist. Hast du kein Konto erstellt, kannst du diese Nachricht ignorieren.\n\nOrmeet");
+    . mailBasisUrl() . "#/bestaetigen/$code\n\nÖffne den Link, während du mit dem Konto angemeldet bist. Hast du kein Konto erstellt, kannst du diese Nachricht ignorieren.\n\nOrmeet");
   if ($fehler) error_log('Ormeet E-Mail bestätigen: ' . $fehler);
 }
 
@@ -367,7 +367,10 @@ function mailKopf($text) {
 // Nachricht senden; liefert null oder eine Fehlermeldung. anhang: ['name', 'typ', 'inhalt'] (z. B. Kalendereintrag)
 function mailSenden($an, $betreff, $text, $anhang = null) {
   $m = mailEinstellungen();
-  $von = $m['absender'] !== '' ? $m['absender'] : 'ormeet@' . preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? 'localhost');
+  if (!filter_var($an, FILTER_VALIDATE_EMAIL)) return 'Ungültige Empfängeradresse'; /* sonst Zeilenumbrüche im SMTP-Befehl RCPT TO */
+  $von = $m['absender'] !== '' ? $m['absender'] : 'ormeet@' . parse_url(mailBasisUrl(), PHP_URL_HOST);
+  /* Absender geht als «-f» an mail() (Shell) und in die Kopfzeilen: nur schlichte ASCII-Adressen, sonst fester Absender (GHSA-8w5p-3fr7-83xp, Host-Header ist vom Anfragenden steuerbar) */
+  if (!preg_match('/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$/D', $von) || !filter_var($von, FILTER_VALIDATE_EMAIL)) $von = 'ormeet@localhost';
   $text = str_replace(["\r\n", "\n"], ["\n", "\r\n"], $text);
   $art = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: 8bit'];
   if ($anhang) {
@@ -543,6 +546,11 @@ function istHttps() {
 
 function basisUrl() {
   return (istHttps() ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\') . '/';
+}
+
+/* Links in Mails: die vom Superadmin gemerkte Adresse (erster Aufruf, Einstellungen), nicht der vom Anfragenden steuerbare Host-Header */
+function mailBasisUrl() {
+  return einstellungenLesen()['basisUrl'] ?? basisUrl();
 }
 
 function indexById(array $liste) {
@@ -2215,7 +2223,7 @@ if ($aktion === 'passwort_vergessen') {
 Für dein Ormeet-Konto wurde ein neues Passwort angefordert. Über diesen Link legst du es fest (gültig während einer Stunde):
 
 "
-      . basisUrl() . "#/passwort/$code
+      . mailBasisUrl() . "#/passwort/$code
 
 Hast du nichts angefordert, kannst du diese Nachricht ignorieren – dein Passwort bleibt, wie es ist.
 
@@ -2762,6 +2770,12 @@ if ($konto && $gremiumId !== '') $zugriff = effektiverZugriff($konto, $gremiumId
 $rolle = $zugriff['rolle'];
 $istAdmin = $rolle === 'admin';
 $istSuperadmin = $istAdmin && !$konto;
+/* Adresse für Links in Mails beim ersten Aufruf des Superadmins merken (er ruft Ormeet über die richtige Adresse auf); bis dahin gilt der Host-Header */
+if ($istAdmin && empty(einstellungenLesen()['basisUrl'])) {
+  $e = einstellungenLesen();
+  $e['basisUrl'] = basisUrl();
+  jsonSchreiben(EINSTELLUNGEN_DATEI, $e);
+}
 $eigenes = $istSuperadmin || ($zugriff['gremiumId'] ?? null) === $gremiumId;
 
 // --- Kalender-Abo (iCal) für persönliche Zugänge -----------------
@@ -3354,7 +3368,7 @@ if ($aktion === 'link_zusenden') {
 // hinterlegte Adresse schicken – höchstens eine Mail pro Adresse und Viertelstunde
 function persoenlichenLinkZusenden(array $link, $email) {
   $email = strtolower(trim($email));
-  $basis = basisUrl();
+  $basis = mailBasisUrl();
   $mail = bundleAendern($link['gremiumId'], function (array &$bundle) use ($link, $email, $basis) {
     $vp = $bundle['vorprotokolle'][vorprotokollFuer($bundle, $link['sitzungId'])];
     $p = personMitEmail($bundle, $vp, $email);
@@ -3365,7 +3379,7 @@ function persoenlichenLinkZusenden(array $link, $email) {
     $bundle['linkZugesandt'] = array_filter($bundle['linkZugesandt'] ?? [], fn($zeit) => $zeit > time() - 900);
     $bundle['linkZugesandt'][$email] = time();
     $s = sitzungVon($bundle, $link['sitzungId']);
-    return [$p['email'], "Hallo {$p['name']}\n\nHier ist dein persönlicher Link für «{$bundle['gremium']['name']}»:\n$persoenlich\n\n"
+    return [trim($p['email']), "Hallo {$p['name']}\n\nHier ist dein persönlicher Link für «{$bundle['gremium']['name']}»:\n$persoenlich\n\n"
       . 'Du hast ihn über den allgemeinen Link der Sitzung «' . ($s['titel'] ?? '' ?: 'Sitzung') . "» angefordert. Warst du das nicht, kannst du diese E-Mail ignorieren.\n"];
   });
   if ($mail) mailSenden($mail[0], 'Ormeet: dein persönlicher Link', $mail[1]);
@@ -3438,7 +3452,7 @@ if ($aktion === 'einladung_senden') {
   if (empty($s['datum'])) antwort(['fehler' => 'Die Sitzung hat noch keinen Termin.'], 400);
   if (protokollVon($bundle, $sitzungId)) antwort(['fehler' => 'Die Sitzung hat schon begonnen.'], 409);
 
-  $basis = basisUrl();
+  $basis = mailBasisUrl();
   $gremiumName = $bundle['gremium']['name'];
   $titel = $s['titel'] ?: 'Sitzung';
   $aus = $bundle['einladungenAus'] ?? [];
@@ -3795,7 +3809,9 @@ if ($aktion === 'einstellungen_speichern') {
   if (isset($eingabe['mailStunde'])) $e['mailStunde'] = max(0, min(23, (int) $eingabe['mailStunde']));
   if (isset($eingabe['mail'])) {
     $m = $eingabe['mail'];
-    $e['mail'] = ['absender' => trim((string) ($m['absender'] ?? '')), 'absenderName' => trim((string) ($m['absenderName'] ?? '')), 'host' => trim((string) ($m['host'] ?? '')),
+    $absender = trim((string) ($m['absender'] ?? ''));
+    if ($absender !== '' && (!preg_match('/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$/D', $absender) || !filter_var($absender, FILTER_VALIDATE_EMAIL))) antwort(['fehler' => 'Die Absender-Adresse ist ungültig – bitte nur eine E-Mail-Adresse wie info@beispiel.ch eintragen'], 400);
+    $e['mail'] = ['absender' => $absender, 'absenderName' => trim((string) ($m['absenderName'] ?? '')), 'host' => trim((string) ($m['host'] ?? '')),
                   'port' => (int) ($m['port'] ?? 587), 'sicherheit' => in_array($m['sicherheit'] ?? '', ['tls', 'ssl', ''], true) ? $m['sicherheit'] : 'tls',
                   'benutzer' => trim((string) ($m['benutzer'] ?? '')), 'passwort' => (string) ($m['passwort'] ?? '')];
   }
